@@ -3,7 +3,7 @@ import { Text, View, TouchableOpacity } from 'react-native';
 
 export default function App() {
   return (
-    // Folosim clase Tailwind: ecran complet (flex-1), centrat, fundal violet
+    // Folosim clase Tailwind: ecran complet (flex-1), centrat, fundal verde
     <View className="flex-1 items-center justify-center bg-green-600">
       
       {/* Text mare, alb și îngroșat */}
