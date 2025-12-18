@@ -4,7 +4,7 @@
          loginWithGoogle
  } from "../api/Auth/authService";
 
-export const function Login() {
+const Login = () => {
 
     const [isLoginMode, setIsLoginMode] = useState(true);
     const [email, setEmail] = useState("");
@@ -43,3 +43,5 @@ export const function Login() {
     // Your login component implementation here
     return ();
 }
+
+export default Login;
