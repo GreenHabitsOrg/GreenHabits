@@ -1,9 +1,7 @@
-import { db } from "../firebase_config/firebase";
+import { db } from "../../firebase_config/firebase.js";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 
-
-async function GetRewards() {
-  // Fetch all documents from the "rewards" collection and return them as an array
+export async function GetRewards() {
   try{
   const snapshot = await getDocs(collection(db, "rewards"));
   const rewards = [];

@@ -1,7 +1,7 @@
-import { db } from "../firebase_config/firebase";
+import { db } from "../../firebase_config/firebase";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 
-async function CategoryLabelsRewards(category) {
+export async function CategoryLabelsRewards(category) {
 
     try {
         const snapshot= await getDocs(collection(db, "categorylabel"));
