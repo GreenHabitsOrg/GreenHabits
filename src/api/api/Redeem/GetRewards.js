@@ -1,4 +1,4 @@
-import { db } from "../../firebase_config/firebase.js";
+import { db } from "../../../firebase_config/firebase.js";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 
 export async function GetRewards() {

@@ -1,4 +1,4 @@
-import { db } from "../../firebase_config/firebase";
+import { db } from "../../../firebase_config/firebase";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 
 export async function CategoryLabelsRewards(category) {
