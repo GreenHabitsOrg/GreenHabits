@@ -38,8 +38,8 @@ export function useRedeemState(initialPoints) {
     ]);
 
     setRedeemedReward(reward);
+    setGiftMode(isGifted);
     setShowPopup(true);
-    setGiftMode(false);
   };
 
   const closePopup = () => {
