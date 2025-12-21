@@ -1,29 +1,44 @@
-import { StatusBar } from 'expo-status-bar';
-import { Text, View, TouchableOpacity } from 'react-native';
+import { StatusBar } from "expo-status-bar";
+import { Text, View, TouchableOpacity } from "react-native";
+import { NavigationContainer } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
-export default function App() {
+import Redeem from "./src/frontend/page/Redeem";
+
+const Stack = createNativeStackNavigator();
+
+function HomeScreen({ navigation }) {
   return (
-    // Folosim clase Tailwind: ecran complet (flex-1), centrat, fundal verde
     <View className="flex-1 items-center justify-center bg-green-600">
-      
-      {/* Text mare, alb și îngroșat */}
       <Text className="text-white text-4xl font-bold mb-4">
         Salut, CTRL+ALT+SUSTAIN! 👋
       </Text>
-      
-      {/* Un text mai mic pentru detalii */}
+
       <Text className="text-gray-200 text-lg text-center px-5 mb-8">
         Dacă vezi acest ecran verde, înseamnă că totul funcționează perfect!
       </Text>
 
-      {/* Un buton stilizat cu Tailwind (colțuri rotunjite, fundal alb) */}
-      <TouchableOpacity className="bg-white py-3 px-6 rounded-full shadow-lg">
-        <Text className="text-darkgreen-600 font-bold text-lg">
+      <TouchableOpacity
+        className="bg-white py-3 px-6 rounded-full shadow-lg"
+        onPress={() => navigation.navigate("Redeem")}
+      >
+        <Text className="text-darkgreen font-bold text-lg">
           Start GreenHabits
         </Text>
       </TouchableOpacity>
-      
+
       <StatusBar style="light" />
     </View>
+  );
+}
+
+export default function App() {
+  return (
+    <NavigationContainer>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Home" component={HomeScreen} />
+        <Stack.Screen name="Redeem" component={Redeem} />
+      </Stack.Navigator>
+    </NavigationContainer>
   );
 }
