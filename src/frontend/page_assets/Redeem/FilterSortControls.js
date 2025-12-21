@@ -4,12 +4,17 @@ import { useState } from "react";
 export default function FilterSortControls({
   selectedCategory,
   setSelectedCategory,
-  categoryOptions,
+  categoryOptions = [],
   sortOrder,
   setSortOrder,
+  loading = false,
 }) {
   const [showCategories, setShowCategories] = useState(false);
   const [showSort, setShowSort] = useState(false);
+
+  const currentLabel =
+    categoryOptions?.find((o) => o.value === selectedCategory)?.label ??
+    "All Categories";
 
   return (
     <View className="px-6 mb-4">
@@ -17,12 +22,9 @@ export default function FilterSortControls({
       <View className="flex-row justify-between">
         {/* Filter button */}
         <Pressable
-          onPress={() => setShowCategories(true)}
-          className="bg-darkgreen px-5 py-2 rounded-full"
-        >
-          <Text className="text-white font-semibold">
-            Filter ▼
-          </Text>
+          onPress={() => !loading && setShowCategories(true)}
+          className={`px-5 py-2 rounded-full ${loading ? "bg-darkgreen/50" : "bg-darkgreen"}`}>
+          <Text className="text-white font-semibold">{currentLabel} ⌄</Text>
         </Pressable>
 
         {/* Sort button */}
@@ -30,9 +32,7 @@ export default function FilterSortControls({
           onPress={() => setShowSort(true)}
           className="bg-darkgreen px-5 py-2 rounded-full"
         >
-          <Text className="text-white font-semibold">
-            Sort ▼
-          </Text>
+          <Text className="text-white font-semibold">Sort ▼</Text>
         </Pressable>
       </View>
 
@@ -44,22 +44,29 @@ export default function FilterSortControls({
         />
         <View className="flex-1 justify-center items-center px-6">
           <View className="bg-bigbox border border-smallbox rounded-2xl w-full max-w-sm">
-            {categoryOptions.map((cat) => (
-              <Pressable
-                key={cat.value}
-                onPress={() => {
-                  setSelectedCategory(cat.value);
-                  setShowCategories(false);
-                }}
-                className={`px-5 py-4 border-b border-smallbox ${
-                  selectedCategory === cat.value ? "bg-earth" : ""
-                }`}
-              >
-                <Text className="text-darkgreen font-semibold text-center">
-                  {cat.label}
-                </Text>
-              </Pressable>
-            ))}
+            {categoryOptions.length === 0 ? (
+              <View className="px-5 py-4">
+                <Text className="text-darkgreen font-semibold text-center">No categories</Text>
+              </View>
+            ) : (
+              categoryOptions.map((cat) => (
+                <Pressable
+                  key={cat.value}
+                  disabled={loading}
+                  onPress={() => {
+                    setSelectedCategory(cat.value);
+                    setShowCategories(false);
+                  }}
+                  className={`px-5 py-4 border-b border-smallbox ${
+                    selectedCategory === cat.value ? "bg-earth" : ""
+                  }`}
+                >
+                  <Text className="text-darkgreen font-semibold text-center">
+                    {(cat.label ?? "").toString().trim() || cat.value || "Unknown"}
+                  </Text>
+                </Pressable>
+              ))
+            )}
           </View>
         </View>
       </Modal>
