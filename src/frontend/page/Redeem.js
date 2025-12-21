@@ -1,7 +1,10 @@
-import React, { useMemo } from "react";
-import { View, Text, Pressable, FlatList } from "react-native";
+import React, { useMemo, useState, useEffect } from "react";
+import { View, Text, Pressable, FlatList, ActivityIndicator } from "react-native";
 
-import { origRewards, categoryLabels } from "../page_assets/Redeem/RewardsData";
+import {
+  getRewardsFromFirestore,
+  getCategoryLabelsFromFirestore,
+} from "../page_assets/Redeem/RewardsData";
 import RewardCard from "../page_assets/Redeem/RedeemCard";
 import PopupRedeem from "../page_assets/Redeem/PopupRedeem";
 import DetailsModal from "../page_assets/Redeem/DetailsModal";
@@ -28,24 +31,73 @@ export default function Redeem() {
     toggleFav,
   } = useRedeemState(1500);
 
-  // Build category options for dropdown
-  const categoryOptions = useMemo(
-    () => [
-      { value: "all", label: "All Categories" },
-      ...Object.entries(categoryLabels).map(([value, label]) => ({
-        value,
-        label,
-      })),
-    ],
-    []
+  const [rewards, setRewards] = useState([]);
+  const [categoryLabels, setCategoryLabels] = useState({});
+  const [loading, setLoading] = useState(true);
+
+  // Fetch rewards and categories from Firestore on mount
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+      const [fetchedRewards, fetchedCategories] = await Promise.all([
+        getRewardsFromFirestore(),
+        getCategoryLabelsFromFirestore(),
+      ]);
+      setRewards(fetchedRewards);
+      setCategoryLabels(fetchedCategories);
+      setLoading(false);
+    };
+    fetchData();
+  }, []);
+
+  // Which category values are actually used by fetched rewards (normalized)
+  const categoriesUsed = React.useMemo(
+    () =>
+      new Set(
+        rewards
+          .map((r) => (r?.category ?? "").toString().trim())
+          .filter(Boolean)
+      ),
+    [rewards]
   );
 
-  // Filter + sort rewards
-  const rewards = useMemo(() => {
+  // Build category options dynamically from fetched data (display the Firestore `label` exactly as stored)
+  const normalize = (s = "") => s.toString().trim().replace(/[^a-z0-9]/gi, "").toLowerCase();
+
+const categoryOptions = useMemo(() => {
+  const labelMap = Object.fromEntries(
+    Object.entries(categoryLabels).map(([k, label]) => [normalize(k), label])
+  );
+
+  const entries = Array.from(categoriesUsed)
+    .map((v) => {
+      const key = normalize(v);
+      const label = labelMap[key] ?? labelMap[v] ?? v; // folosește label din Firestore dacă există
+      return { value: v, label };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+  return [{ value: "all", label: "All Categories" }, ...entries];
+}, [categoryLabels, categoriesUsed]);
+
+  // Debug: log category options in dev
+  React.useEffect(() => {
+    if (typeof __DEV__ !== "undefined" && __DEV__) {
+      console.log("categoryOptions:", categoryOptions);
+      console.log("categoriesUsed:", Array.from(categoriesUsed));
+    }
+  }, [categoryOptions, categoriesUsed]);
+
+  // Filter + sort rewards (normalize category comparison)
+  const filteredRewards = useMemo(() => {
+    const sel = (selectedCategory ?? "all").toString().trim();
+
     let list =
-      selectedCategory === "all"
-        ? origRewards
-        : origRewards.filter((r) => r.category === selectedCategory);
+      sel === "all"
+        ? rewards
+        : rewards.filter(
+            (r) => (r?.category ?? "").toString().trim() === sel
+          );
 
     if (sortFavorites) {
       list = list.filter((r) => favorites.includes(r.name));
@@ -54,7 +106,15 @@ export default function Redeem() {
     return [...list].sort((a, b) =>
       sortOrder === "asc" ? a.points - b.points : b.points - a.points
     );
-  }, [selectedCategory, sortFavorites, favorites, sortOrder]);
+  }, [selectedCategory, sortFavorites, favorites, sortOrder, rewards]);
+
+  if (loading) {
+    return (
+      <View className="flex-1 bg-fundal items-center justify-center">
+        <ActivityIndicator size="large" color="#2D5016" />
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1 bg-fundal">
@@ -80,13 +140,14 @@ export default function Redeem() {
         </Text>
       </View>
 
-      {/* Filter & Sort Controls (WITH CATEGORY DROPDOWN) */}
+      {/* Filter & Sort Controls (WITH DYNAMIC CATEGORIES) */}
       <FilterSortControls
         selectedCategory={selectedCategory}
         setSelectedCategory={setSelectedCategory}
         categoryOptions={categoryOptions}
         sortOrder={sortOrder}
         setSortOrder={setSortOrder}
+        loading={loading}
       />
 
       {/* Favorites toggle */}
@@ -103,8 +164,8 @@ export default function Redeem() {
 
       {/* Rewards list */}
       <FlatList
-        data={rewards}
-        keyExtractor={(item) => item.name}
+        data={filteredRewards}
+        keyExtractor={(item, index) => item.id ?? item.name ?? String(index)}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="px-4 pb-6"

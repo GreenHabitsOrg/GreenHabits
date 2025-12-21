@@ -1,5 +1,5 @@
-import { db } from "../../firebase_config/firebase.js";
-import { collection, getDocs, query, orderBy } from "firebase/firestore";
+import { db } from "../../firebase_config/firebase";
+import { collection, getDocs } from "firebase/firestore";
 
 export async function GetRewards() {
   try{
@@ -12,8 +12,7 @@ export async function GetRewards() {
     return rewards;
     }catch(error){
         console.error("Error fetching rewards: ", error);
+        return [];
     }
 
-
-  return rewards;
 }
