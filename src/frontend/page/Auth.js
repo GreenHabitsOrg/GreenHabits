@@ -1,0 +1,36 @@
+import { View, Text } from "react-native";
+
+import AuthHeader from "../page_assets/Auth/AuthHeader";
+import AuthInputs from "../page_assets/Auth/AuthInputs";
+import AuthActions from "../page_assets/Auth/AuthActions";
+import AuthFooter from "../page_assets/Auth/AuthFooter";
+import { useAuth } from "../page_assets/Auth/Hooks";
+
+export default function Auth() {
+  const auth = useAuth();
+
+  return (
+    <View className="flex-1 bg-fundal px-6 justify-center">
+      <AuthHeader isLoginMode={auth.isLoginMode} />
+
+      <AuthInputs {...auth} />
+
+      {auth.error !== "" && (
+        <Text className="text-red-600 text-center mb-2 font-medium">
+          {auth.error}
+        </Text>
+      )}
+
+      <AuthActions
+        isLoginMode={auth.isLoginMode}
+        submitAuth={auth.submitAuth}
+        loginUserWithGoogle={auth.loginUserWithGoogle}
+      />
+
+      <AuthFooter
+        isLoginMode={auth.isLoginMode}
+        setIsLoginMode={auth.setIsLoginMode}
+      />
+    </View>
+  );
+}
