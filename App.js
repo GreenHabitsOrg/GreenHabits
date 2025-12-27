@@ -4,6 +4,7 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
 import Redeem from "./src/frontend/page/Redeem";
+import Auth from "./src/frontend/page/Auth";
 
 const Stack = createNativeStackNavigator();
 
@@ -18,6 +19,17 @@ function HomeScreen({ navigation }) {
         Dacă vezi acest ecran verde, înseamnă că totul funcționează perfect!
       </Text>
 
+      {/* LOGIN / SIGN UP BUTTON */}
+      <TouchableOpacity
+        className="bg-white py-3 px-8 rounded-full shadow-lg mb-4"
+        onPress={() => navigation.navigate("Auth")}
+      >
+        <Text className="text-darkgreen font-bold text-lg">
+          Log in / Sign up
+        </Text>
+      </TouchableOpacity>
+
+      {/* REDEEM BUTTON */}
       <TouchableOpacity
         className="bg-white py-3 px-6 rounded-full shadow-lg"
         onPress={() => navigation.navigate("Redeem")}
@@ -37,6 +49,7 @@ export default function App() {
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Home" component={HomeScreen} />
+        <Stack.Screen name="Auth" component={Auth} />
         <Stack.Screen name="Redeem" component={Redeem} />
       </Stack.Navigator>
     </NavigationContainer>
