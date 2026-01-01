@@ -5,7 +5,7 @@ export default function AuthHeader({ isLoginMode }) {
     <View className="items-center mb-6">
       {/* Logo */}
       <Image
-        source={require("./logo.png")}``
+        source={require("./logo.png")}
         resizeMode="contain"
         className="w-full h-32 mb-4 rounded-2xl"
       />
