@@ -11,7 +11,7 @@ import DetailsModal from "../page_assets/Redeem/DetailsModal";
 import FilterSortControls from "../page_assets/Redeem/FilterSortControls";
 import { useRedeemState } from "../page_assets/Redeem/Hooks";
 
-export default function Redeem() {
+export default function Redeem({ navigation }) {
   const {
     selectedCategory,
     setSelectedCategory,
@@ -138,6 +138,16 @@ const categoryOptions = useMemo(() => {
         <Text className="text-center text-darkgreen mt-1">
           You have <Text className="font-bold">{userPoints}</Text> Eco Points!
         </Text>
+      </View>
+
+      {/* Quick link to Profile */}
+      <View className="px-6 mb-3 items-center">
+        <Pressable
+          onPress={() => navigation.navigate("Profile")}
+          className="bg-darkgreen px-4 py-2 rounded-full"
+        >
+          <Text className="text-white font-semibold">Go to Profile</Text>
+        </Pressable>
       </View>
 
       {/* Filter & Sort Controls (WITH DYNAMIC CATEGORIES) */}

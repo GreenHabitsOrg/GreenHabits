@@ -5,6 +5,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 
 import Redeem from "./src/frontend/page/Redeem";
 import Auth from "./src/frontend/page/Auth";
+import Profile from "./src/frontend/page/Profile";
 
 const Stack = createNativeStackNavigator();
 
@@ -51,6 +52,7 @@ export default function App() {
         <Stack.Screen name="Home" component={HomeScreen} />
         <Stack.Screen name="Auth" component={Auth} />
         <Stack.Screen name="Redeem" component={Redeem} />
+        <Stack.Screen name="Profile" component={Profile} />
       </Stack.Navigator>
     </NavigationContainer>
   );
