@@ -33,7 +33,8 @@ export default function Redeem() {
     claimReward,
     closePopup,
     toggleFav,
-  } = useRedeemState(1500);
+    loading: loadingPoints,
+  } = useRedeemState();
 
   const [rewards, setRewards] = useState([]);
   const [categoryLabels, setCategoryLabels] = useState({});

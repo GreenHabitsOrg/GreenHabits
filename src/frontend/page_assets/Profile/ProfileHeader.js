@@ -2,6 +2,13 @@ import React from "react";
 import { View, Text, Image, StyleSheet } from "react-native";
 
 const ProfileHeader = ({ profile }) => {
+  console.log("[ProfileHeader] profile data:", {
+    displayName: profile.displayName,
+    email: profile.email,
+    level: profile.stats?.level,
+    totalPoints: profile.stats?.totalPoints
+  });
+
   return (
     <View style={styles.wrapper}>
       <View style={styles.container}>
@@ -19,7 +26,7 @@ const ProfileHeader = ({ profile }) => {
             {profile.displayName || "User"}
           </Text>
           <Text style={styles.handle}>
-            @{profile.username || "EcoUser"}
+            Level {profile.stats?.level || 1} • {profile.stats?.totalPoints || 0} pts
           </Text>
         </View>
       </View>
