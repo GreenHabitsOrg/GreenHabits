@@ -1,5 +1,7 @@
 import React, { useMemo, useState, useEffect } from "react";
-import { View, Text, Pressable, FlatList, ActivityIndicator } from "react-native";
+import { View, Text, Pressable, ActivityIndicator } from "react-native";
+import { Animated } from 'react-native';
+import NavBar from '../page_assets/Common/NavBar';
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
@@ -13,6 +15,7 @@ import FilterSortControls from "../page_assets/Redeem/FilterSortControls";
 import { useRedeemState } from "../page_assets/Redeem/Hooks";
 
 export default function Redeem() {
+  const scrollY = new Animated.Value(0);
   const {
     selectedCategory,
     setSelectedCategory,
@@ -182,12 +185,12 @@ const categoryOptions = useMemo(() => {
           </Text>
         </View>
       ) : (
-        <FlatList
+        <Animated.FlatList
           data={filteredRewards}
           keyExtractor={(item, index) => item.id ?? item.name ?? String(index)}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerClassName="px-6 pb-6"
+          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 90 }}
           renderItem={({ item }) => (
             <RewardCard
               reward={item}
@@ -198,8 +201,14 @@ const categoryOptions = useMemo(() => {
               setShowDetails={setShowDetails}
             />
           )}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: true }
+          )}
+          scrollEventThrottle={16}
         />
       )}
+      <NavBar scrollY={scrollY} />
     </SafeAreaView>
   );
 }

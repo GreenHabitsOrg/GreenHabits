@@ -51,8 +51,9 @@ export function useAuth() {
         const result = await loginUserWithEmail(email, password);
         if (!result) {
           setError("Invalid email or password");
-          return;
+          return null;
         }
+        return result;
       } else {
         // Additional validation for sign up
         if (!confirmPassword) {
@@ -68,21 +69,25 @@ export function useAuth() {
         const result = await registerUserWithEmail(email, password);
         if (!result) {
           setError("Registration failed. Email may already be in use.");
-          return;
+          return null;
         }
+        return result;
       }
     } catch (err) {
       console.error(err);
       setError(err.message || "Authentication failed. Please try again.");
+      return null;
     }
   };
 
   const googleAuth = async () => {
     try {
-      await loginUserWithGoogle();
+      const user = await loginUserWithGoogle();
+      return user;
     } catch (err) {
       console.error(err);
       setError("Google login failed");
+      return null;
     }
   };
 
@@ -97,6 +102,6 @@ export function useAuth() {
     setConfirmPassword,
     error,
     submitAuth,
-    googleAuth
+    loginUserWithGoogle: googleAuth
   };
 }
