@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { auth } from "../../../firebase_config/firebase";
+import { userService } from "../../../api/User/userService";
 
 // State & logic for Redeem page (React Native–safe)
-export function useRedeemState(initialPoints) {
+export function useRedeemState() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sortOrder, setSortOrder] = useState("desc");
   const [showPopup, setShowPopup] = useState(false);
   const [redeemedReward, setRedeemedReward] = useState(null);
-  const [userPoints, setUserPoints] = useState(initialPoints);
+  const [userPoints, setUserPoints] = useState(0);
   const [claims, setClaims] = useState([]);
   const [showDetails, setShowDetails] = useState(null);
   const [favorites, setFavorites] = useState([]);
@@ -15,13 +17,53 @@ export function useRedeemState(initialPoints) {
   const [activeReview, setActiveReview] = useState(null);
   const [newRating, setNewRating] = useState(0);
   const [newComment, setNewComment] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  // Încarcă punctele user-ului din Firestore
+  useEffect(() => {
+    const loadUserPoints = async () => {
+      const user = auth.currentUser;
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const profile = await userService.getUserProfile(user.uid);
+        if (profile) {
+          setUserPoints(profile.stats?.availablePoints || 0);
+          setClaims(profile.rewardsRedeemed || []);
+        }
+      } catch (error) {
+        console.error("Error loading user points:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadUserPoints();
+  }, []);
 
   // Claim or gift a reward
-  const claimReward = (reward, isGifted = false) => {
-    setUserPoints((p) => p - reward.points);
+  const claimReward = async (reward, isGifted = false) => {
+    const user = auth.currentUser;
+    if (!user) {
+      console.error("User not authenticated");
+      return;
+    }
 
-    setClaims((prev) => [
-      {
+    try {
+      // Actualizează în Firestore
+      await userService.redeemReward(user.uid, {
+        id: reward.id || reward.name,
+        title: reward.name,
+        points: reward.points
+      });
+
+      // Actualizează local
+      setUserPoints((p) => p - reward.points);
+
+      const newClaim = {
         ...reward,
         date: new Date(),
         status: reward.isDigital
@@ -33,13 +75,16 @@ export function useRedeemState(initialPoints) {
         feedback: null,
         reviewRating: 0,
         review: "",
-      },
-      ...prev,
-    ]);
+      };
 
-    setRedeemedReward(reward);
-    setGiftMode(isGifted);
-    setShowPopup(true);
+      setClaims((prev) => [newClaim, ...prev]);
+      setRedeemedReward(reward);
+      setGiftMode(isGifted);
+      setShowPopup(true);
+    } catch (error) {
+      console.error("Error claiming reward:", error);
+      alert(error.message || "Failed to claim reward");
+    }
   };
 
   const closePopup = () => {
@@ -110,6 +155,7 @@ export function useRedeemState(initialPoints) {
     setNewRating,
     newComment,
     setNewComment,
+    loading,
 
     claimReward,
     closePopup,

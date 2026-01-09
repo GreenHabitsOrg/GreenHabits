@@ -1,4 +1,3 @@
-import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 
 const Stat = ({ value, label }) => (
@@ -11,22 +10,24 @@ const Stat = ({ value, label }) => (
 );
 
 const ProfileStats = ({ profile }) => {
+  const stats = profile.stats || {};
+  
   return (
     <View style={styles.container}>
       <Stat
-        value={profile.habitsCompleted}
+        value={stats.completedHabits || 0}
         label="Habits Completed"
       />
       <Stat
-        value={profile.points}
-        label="Eco Points"
+        value={stats.currentStreak || 0}
+        label="Day Streak"
       />
       <Stat
-        value={profile.redeemedRewards || 0}
+        value={profile.totalRewardsRedeemed || 0}
         label="Redeemed Rewards"
       />
       <Stat
-        value={profile.co2SavedKg || 0}
+        value={stats.carbonSaved || 0}
         label="CO₂ Saved (kg)"
       />
     </View>

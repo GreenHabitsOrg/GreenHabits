@@ -2,16 +2,19 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 
 const PointsBanner = ({ profile }) => {
+  const availablePoints = profile.stats?.availablePoints || 0;
+  const totalPoints = profile.stats?.totalPoints || 0;
+  
   return (
     <View style={styles.container}>
       <Text style={styles.text}>
         {profile.displayName || "You"}, have
       </Text>
       <Text style={styles.points}>
-        {profile.points} Eco Points!
+        {availablePoints} Eco Points!
       </Text>
       <Text style={styles.subtext}>
-        Go redeem your prizes!
+        {totalPoints} total earned • Go redeem your prizes!
       </Text>
     </View>
   );
