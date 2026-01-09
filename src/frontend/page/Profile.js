@@ -7,7 +7,7 @@ import { useProfile } from "../page_assets/Profile/Hooks";
 import NavBar from "../page_assets/Common/NavBar";
 
 const Profile = () => {
-	const { profile, loading, error } = useProfile();
+	const { profile, loading, error, refreshProfile } = useProfile();
 
 	console.log("[Profile] State:", { hasProfile: !!profile, loading, hasError: !!error });
 
@@ -45,7 +45,7 @@ const Profile = () => {
 			<ProfileHeader profile={profile} />
 			<PointsBanner profile={profile} />
 			<ProfileStats profile={profile} />
-			<ProfileSettings />
+			<ProfileSettings profile={profile} onProfileUpdated={refreshProfile} />
 			<NavBar />
 		</View>
 	);

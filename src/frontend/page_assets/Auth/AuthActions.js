@@ -18,7 +18,7 @@ export default function AuthActions({
 
       <Text className="text-center my-4 text-darkgreen">or</Text>
 
-      <TouchableOpacityn
+      <TouchableOpacity
         onPress={loginUserWithGoogle}
         className="bg-bigbox py-3 rounded-xl border border-smallbox"
       >

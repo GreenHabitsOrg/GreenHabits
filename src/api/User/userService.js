@@ -1,5 +1,6 @@
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../firebase_config/firebase';
+import { db, auth } from '../../firebase_config/firebase';
+import { updateProfile, updateEmail } from 'firebase/auth';
 
 export const userService = {
   // ═══════════════════════════════════════
@@ -285,6 +286,141 @@ export const userService = {
       return true;
     } catch (error) {
       console.error('Error resetting daily stats:', error);
+      throw error;
+    }
+  },
+
+  // ═══════════════════════════════════════
+  // 8. UPDATE DISPLAY NAME - Sincronizare Firebase Auth + Firestore
+  // ═══════════════════════════════════════
+  async updateDisplayName(userId, newDisplayName) {
+    try {
+      const currentUser = auth.currentUser;
+      
+      if (!currentUser || currentUser.uid !== userId) {
+        throw new Error('User not authenticated or UID mismatch');
+      }
+
+      // 1. Actualizează Firebase Auth
+      await updateProfile(currentUser, {
+        displayName: newDisplayName
+      });
+
+      // 2. Actualizează Firestore
+      const userRef = doc(db, 'users', userId);
+      await updateDoc(userRef, {
+        displayName: newDisplayName,
+        updatedAt: serverTimestamp()
+      });
+
+      console.log('[userService] DisplayName updated successfully:', newDisplayName);
+      return true;
+    } catch (error) {
+      console.error('Error updating display name:', error);
+      throw error;
+    }
+  },
+
+  // ═══════════════════════════════════════
+  // 9. UPDATE EMAIL - Sincronizare Firebase Auth + Firestore
+  // ═══════════════════════════════════════
+  async updateUserEmail(userId, newEmail) {
+    try {
+      const currentUser = auth.currentUser;
+      
+      if (!currentUser || currentUser.uid !== userId) {
+        throw new Error('User not authenticated or UID mismatch');
+      }
+
+      // 1. Actualizează Firebase Auth
+      await updateEmail(currentUser, newEmail);
+
+      // 2. Actualizează Firestore
+      const userRef = doc(db, 'users', userId);
+      await updateDoc(userRef, {
+        email: newEmail,
+        updatedAt: serverTimestamp()
+      });
+
+      console.log('[userService] Email updated successfully:', newEmail);
+      return true;
+    } catch (error) {
+      console.error('Error updating email:', error);
+      throw error;
+    }
+  },
+
+  // ═══════════════════════════════════════
+  // 10. UPDATE PHOTO URL - Sincronizare Firebase Auth + Firestore
+  // ═══════════════════════════════════════
+  async updatePhotoURL(userId, newPhotoURL) {
+    try {
+      const currentUser = auth.currentUser;
+      
+      if (!currentUser || currentUser.uid !== userId) {
+        throw new Error('User not authenticated or UID mismatch');
+      }
+
+      // 1. Actualizează Firebase Auth
+      await updateProfile(currentUser, {
+        photoURL: newPhotoURL
+      });
+
+      // 2. Actualizează Firestore
+      const userRef = doc(db, 'users', userId);
+      await updateDoc(userRef, {
+        photoURL: newPhotoURL,
+        updatedAt: serverTimestamp()
+      });
+
+      console.log('[userService] PhotoURL updated successfully');
+      return true;
+    } catch (error) {
+      console.error('Error updating photo URL:', error);
+      throw error;
+    }
+  },
+
+  // ═══════════════════════════════════════
+  // 11. UPDATE PROFILE INFO - Actualizare completă profil
+  // ═══════════════════════════════════════
+  async updateProfileInfo(userId, updates) {
+    try {
+      const currentUser = auth.currentUser;
+      
+      if (!currentUser || currentUser.uid !== userId) {
+        throw new Error('User not authenticated or UID mismatch');
+      }
+
+      // 1. Actualizează Firebase Auth (doar displayName și photoURL)
+      const authUpdates = {};
+      if (updates.displayName !== undefined) {
+        authUpdates.displayName = updates.displayName;
+      }
+      if (updates.photoURL !== undefined) {
+        authUpdates.photoURL = updates.photoURL;
+      }
+
+      if (Object.keys(authUpdates).length > 0) {
+        await updateProfile(currentUser, authUpdates);
+      }
+
+      // 2. Actualizează Email separat dacă este necesar
+      if (updates.email && updates.email !== currentUser.email) {
+        await updateEmail(currentUser, updates.email);
+      }
+
+      // 3. Actualizează Firestore cu toate modificările
+      const userRef = doc(db, 'users', userId);
+      await updateDoc(userRef, {
+        ...updates,
+        updatedAt: serverTimestamp()
+      });
+
+      console.log('[userService] Profile info updated successfully');
+      return true;
+    } catch (error) {
+      console.error('Error updating profile info:', error);
       throw error;
     }
   }
