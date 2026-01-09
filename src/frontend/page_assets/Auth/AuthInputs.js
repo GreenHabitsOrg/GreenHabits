@@ -5,6 +5,8 @@ export default function AuthInputs({
   email,
   setEmail,
   password,
+  displayName,     
+  setDisplayName, 
   setPassword,
   confirmPassword,
   setConfirmPassword,
@@ -14,6 +16,8 @@ export default function AuthInputs({
       {!isLoginMode && (
         <TextInput
           placeholder="Username"
+          value={displayName}           
+          onChangeText={setDisplayName}
           className="bg-smallbox rounded-lg px-4 py-3 mb-3 text-darkgreen"
           placeholderTextColor="#255938"
         />
