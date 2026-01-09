@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import { auth } from "../../../firebase_config/firebase";
 import { userService } from "../../../api/User/userService";
 
-// State & logic for Redeem page (React Native–safe)
-export function useRedeemState() {
+
+export default function useRedeemState() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sortOrder, setSortOrder] = useState("desc");
   const [showPopup, setShowPopup] = useState(false);
@@ -44,33 +44,50 @@ export function useRedeemState() {
     loadUserPoints();
   }, []);
 
-  // Claim or gift a reward
+  // --- FUNCȚIA FIXATĂ PENTRU ERORI FIREBASE ---
   const claimReward = async (reward, isGifted = false) => {
     const user = auth.currentUser;
-    if (!user) {
-      console.error("User not authenticated");
-      return;
+    if (!user) return;
+
+    // 1. SANITIZARE (Rezolvă eroarea "undefined"):
+    const safeName = reward.name || reward.title || "Unknown Reward";
+    const safeId = reward.id || reward.key || safeName; 
+    
+    // Verificăm toate variantele posibile pentru puncte
+    const safePoints = Number(reward.points) || Number(reward.cost) || Number(reward.value) || 0;
+    
+    const safeDescription = reward.description || "";
+    const isDigital = !!reward.isDigital;
+
+    // Verificăm dacă userul are destule puncte
+    if (userPoints < safePoints) {
+        alert("Not enough points!");
+        return;
     }
 
     try {
-      // Actualizează în Firestore
+      // 2. Trimitem date curate către userService
+      // Notă: Trimitem "date" ca string ISO sau Date object. 
+      // userService-ul tău (dacă l-ai modificat cum am vorbit) va ști să îl pună în array fără serverTimestamp.
       await userService.redeemReward(user.uid, {
-        id: reward.id || reward.name,
-        title: reward.name,
-        points: reward.points
+        id: safeId,
+        title: safeName,
+        points: safePoints,
+        description: safeDescription,
+        isGift: isGifted,
+        date: new Date() // Folosim data telefonului
       });
 
-      // Actualizează local
-      setUserPoints((p) => p - reward.points);
+      // Actualizare Locală
+      setUserPoints((p) => p - safePoints);
 
       const newClaim = {
         ...reward,
+        id: safeId,
+        name: safeName,
+        points: safePoints,
         date: new Date(),
-        status: reward.isDigital
-          ? "claimed (digital)"
-          : isGifted
-          ? "gifted"
-          : "pending",
+        status: isDigital ? "claimed (digital)" : (isGifted ? "gifted" : "pending"),
         gifted: isGifted,
         feedback: null,
         reviewRating: 0,
@@ -81,6 +98,7 @@ export function useRedeemState() {
       setRedeemedReward(reward);
       setGiftMode(isGifted);
       setShowPopup(true);
+
     } catch (error) {
       console.error("Error claiming reward:", error);
       alert(error.message || "Failed to claim reward");

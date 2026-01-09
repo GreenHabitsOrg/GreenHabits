@@ -192,8 +192,8 @@ export const userService = {
     }
   },
 
-  // ═══════════════════════════════════════
-  // 5. REWARDS - Redeem reward
+ // ═══════════════════════════════════════
+  // 5. REWARDS - Redeem reward (CORECTAT)
   // ═══════════════════════════════════════
   async redeemReward(userId, rewardData) {
     try {
@@ -213,7 +213,9 @@ export const userService = {
         rewardId: rewardData.id,
         title: rewardData.title,
         pointsSpent: rewardData.points,
-        redeemedAt: serverTimestamp(),
+        // FIX: Folosim data din parametru sau data curentă a telefonului.
+        // serverTimestamp() NU merge în interiorul unui array.
+        redeemedAt: rewardData.date || new Date(), 
         status: 'pending'
       };
       
@@ -225,7 +227,7 @@ export const userService = {
         totalPointsSpent: (userData.totalPointsSpent || 0) + rewardData.points,
         totalRewardsRedeemed: (userData.totalRewardsRedeemed || 0) + 1,
         rewardsRedeemed,
-        updatedAt: serverTimestamp()
+        updatedAt: serverTimestamp() // Aici e OK, nu e în array
       });
       
       return true;
@@ -236,7 +238,7 @@ export const userService = {
   },
 
   // ═══════════════════════════════════════
-  // 6. ACHIEVEMENTS - Adaugă achievement
+  // 6. ACHIEVEMENTS - Adaugă achievement (CORECTAT)
   // ═══════════════════════════════════════
   async addAchievement(userId, achievementId) {
     try {
@@ -255,7 +257,8 @@ export const userService = {
       
       achievements.push({
         id: achievementId,
-        unlockedAt: serverTimestamp(),
+        // FIX: Același fix ca mai sus. Folosim new Date() în loc de serverTimestamp()
+        unlockedAt: new Date(), 
         progress: 100,
         notified: false
       });
