@@ -1,11 +1,15 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 
-const HomeHeader = () => {
+const HomeHeader = ({ logoSource = null }) => {
   return (
     <View style={styles.headerContainer}>
       <View style={styles.logoRow}>
-        <Text style={styles.logoText}>GREEN HABITS</Text>
+        {logoSource ? (
+          <Image source={logoSource} style={styles.logoImage} resizeMode="contain" />
+        ) : (
+          <Text style={styles.logoText}>GREEN HABITS</Text>
+        )}
       </View>
       <Text style={styles.slogan}>Track your eco-friendly habits daily!</Text>
     </View>
@@ -15,22 +19,27 @@ const HomeHeader = () => {
 const styles = StyleSheet.create({
   headerContainer: {
     backgroundColor: '#255938', // <--- Culoarea "DarkGreen"
-    paddingTop: 50,
-    paddingBottom: 25,
+    paddingTop: 30,
+    paddingBottom: 20,
     paddingHorizontal: 20,
     borderBottomLeftRadius: 25,
     borderBottomRightRadius: 25,
   },
   logoText: {
     color: '#fff', // Text alb pe fundal verde închis
-    fontSize: 24,
+    fontSize: 32,
     fontWeight: 'bold',
     textTransform: 'uppercase',
   },
   slogan: {
     color: '#DDE6DE', // Folosim BigBox (verde deschis) pentru text secundar ca să fie lizibil
-    fontSize: 14,
-    marginTop: 5,
+    fontSize: 16,
+    marginTop: 8,
+  }
+  ,
+  logoImage: {
+    width: 280,
+    height: 68,
   }
 });
 
