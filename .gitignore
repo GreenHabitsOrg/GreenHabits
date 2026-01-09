@@ -33,8 +33,26 @@ yarn-error.*
 .DS_Store
 *.pem
 
+# IDE - JetBrains
+.idea/
+*.iml
+
+# IDE - VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
 # Local env files
 .env*.local
 
-# typescript
+# TypeScript
 *.tsbuildinfo
+
+# Logs
+logs
+*.log
+
+# OS
+Thumbs.db
