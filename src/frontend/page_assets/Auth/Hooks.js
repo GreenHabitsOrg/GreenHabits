@@ -5,8 +5,6 @@ import {
   loginUserWithGoogle
 } from "../../../api/Auth/authService";
 
-/*
-*/
 export function useAuth() {
   const [isLoginMode, setIsLoginMode] = useState(true);
   const [email, setEmail] = useState("");
