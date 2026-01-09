@@ -14,6 +14,10 @@ export default function NavBar({ scrollY }) {
       })
     : new Animated.Value(0);
 
+  const state = navigation.getState?.() || {};
+  const currentRouteName = state.routes && typeof state.index === 'number' ? state.routes[state.index]?.name : null;
+  const isActive = (name) => currentRouteName === name;
+
   return (
     <Animated.View style={[styles.container, { transform: [{ translateY }] }]}>
       <View style={styles.row}>
@@ -24,7 +28,9 @@ export default function NavBar({ scrollY }) {
             if (names.includes('Home')) navigation.navigate('Home');
           }}
         >
-          <Ionicons name="home-outline" size={22} color="#6B7A6B" />
+          <View style={[styles.iconCircle, isActive('Home') && styles.iconCircleActive]}>
+            <Ionicons name="home-outline" size={22} color={isActive('Home') ? '#fff' : '#6B7A6B'} />
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -34,7 +40,9 @@ export default function NavBar({ scrollY }) {
             if (names.includes('Friends')) navigation.navigate('Friends');
           }}
         >
-          <Ionicons name="people-outline" size={22} color="#6B7A6B" />
+          <View style={[styles.iconCircle, isActive('Friends') && styles.iconCircleActive]}>
+            <Ionicons name="people-outline" size={22} color={isActive('Friends') ? '#fff' : '#6B7A6B'} />
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -44,7 +52,21 @@ export default function NavBar({ scrollY }) {
             if (names.includes('Profile')) navigation.navigate('Profile');
           }}
         >
-          <Ionicons name="person-outline" size={22} color="#6B7A6B" />
+          <View style={[styles.iconCircle, isActive('Profile') && styles.iconCircleActive]}>
+            <Ionicons name="person-outline" size={22} color={isActive('Profile') ? '#fff' : '#6B7A6B'} />
+          </View>
+        </TouchableOpacity>
+        
+        <TouchableOpacity
+          style={styles.icon}
+          onPress={() => {
+            const names = navigation.getState()?.routeNames || [];
+            if (names.includes('Stats')) navigation.navigate('Stats');
+          }}
+        >
+          <View style={[styles.iconCircle, isActive('Stats') && styles.iconCircleActive]}>
+            <Ionicons name="stats-chart" size={22} color={isActive('Stats') ? '#fff' : '#6B7A6B'} />
+          </View>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.icon}
@@ -53,7 +75,9 @@ export default function NavBar({ scrollY }) {
             if (names.includes('Redeem')) navigation.navigate('Redeem');
           }}
         >
-          <Ionicons name="person-outline" size={22} color="#6B7A6B" />
+          <View style={[styles.iconCircle, isActive('Redeem') && styles.iconCircleActive]}>
+            <Ionicons name="person-outline" size={22} color={isActive('Redeem') ? '#fff' : '#6B7A6B'} />
+          </View>
         </TouchableOpacity>
       </View>
     </Animated.View>
@@ -82,5 +106,15 @@ const styles = StyleSheet.create({
   icon: {
     flex: 1,
     alignItems: 'center',
+  },
+  iconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  iconCircleActive: {
+    backgroundColor: '#255938',
   },
 });

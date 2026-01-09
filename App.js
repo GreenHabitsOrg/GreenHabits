@@ -11,6 +11,7 @@ import Redeem from "./src/frontend/page/Redeem";
 import Auth from "./src/frontend/page/Auth";
 import Profile from "./src/frontend/page/Profile";
 import Friends from "./src/frontend/page/Friends";
+import Stats from "./src/frontend/page/Stats";
 
 const Stack = createNativeStackNavigator();
 
@@ -27,6 +28,7 @@ function RootNavigator(){
           // --- ZONA PROTEJATĂ (Utilizator Logat) ---
           <>
             <Stack.Screen name="Home" component={Home} />
+            <Stack.Screen name="Stats" component={Stats} />
             <Stack.Screen name="Friends" component={Friends} />
             <Stack.Screen name="Redeem" component={Redeem} />
             <Stack.Screen name="Profile" component={Profile} />
