@@ -7,6 +7,12 @@ export const useProfile = () => {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  const refreshProfile = () => {
+    console.log("[useProfile] Manual refresh triggered");
+    setRefreshTrigger(prev => prev + 1);
+  };
 
   useEffect(() => {
     console.log("[useProfile] mounted");
@@ -132,7 +138,7 @@ export const useProfile = () => {
       clearTimeout(t);
       if (typeof unsubscribe === "function") unsubscribe();
     };
-  }, []);
+  }, [refreshTrigger]);
 
-  return { profile, loading, error };
+  return { profile, loading, error, refreshProfile };
 };
