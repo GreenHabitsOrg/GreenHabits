@@ -49,11 +49,11 @@ export default function NavBar({ scrollY }) {
           style={styles.icon}
           onPress={() => {
             const names = navigation.getState()?.routeNames || [];
-            if (names.includes('Profile')) navigation.navigate('Profile');
+            if (names.includes('Tasks')) navigation.navigate('Tasks');
           }}
         >
-          <View style={[styles.iconCircle, isActive('Profile') && styles.iconCircleActive]}>
-            <Ionicons name="person-outline" size={22} color={isActive('Profile') ? '#fff' : '#6B7A6B'} />
+          <View style={[styles.iconCircle, isActive('Tasks') && styles.iconCircleActive]}>
+            <Ionicons name="checkmark-circle-outline" size={24} color={isActive('Tasks') ? '#fff' : '#6B7A6B'} />
           </View>
         </TouchableOpacity>
         
@@ -72,11 +72,11 @@ export default function NavBar({ scrollY }) {
           style={styles.icon}
           onPress={() => {
             const names = navigation.getState()?.routeNames || [];
-            if (names.includes('Redeem')) navigation.navigate('Redeem');
+            if (names.includes('Profile')) navigation.navigate('Profile');
           }}
         >
-          <View style={[styles.iconCircle, isActive('Redeem') && styles.iconCircleActive]}>
-            <Ionicons name="person-outline" size={22} color={isActive('Redeem') ? '#fff' : '#6B7A6B'} />
+          <View style={[styles.iconCircle, isActive('Profile') && styles.iconCircleActive]}>
+            <Ionicons name="person-outline" size={22} color={isActive('Profile') ? '#fff' : '#6B7A6B'} />
           </View>
         </TouchableOpacity>
       </View>

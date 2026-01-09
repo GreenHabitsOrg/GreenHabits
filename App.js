@@ -12,6 +12,7 @@ import Auth from "./src/frontend/page/Auth";
 import Profile from "./src/frontend/page/Profile";
 import Friends from "./src/frontend/page/Friends";
 import Stats from "./src/frontend/page/Stats";
+import Tasks from "./src/frontend/page/Tasks";
 
 const Stack = createNativeStackNavigator();
 
@@ -32,6 +33,7 @@ function RootNavigator(){
             <Stack.Screen name="Friends" component={Friends} />
             <Stack.Screen name="Redeem" component={Redeem} />
             <Stack.Screen name="Profile" component={Profile} />
+            <Stack.Screen name="Tasks" component={Tasks} />
           </>
         ) : (
           // --- ZONA PUBLICĂ (Login/Register) ---
