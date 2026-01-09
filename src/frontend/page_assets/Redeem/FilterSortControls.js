@@ -1,4 +1,5 @@
 import { View, Text, Pressable, Modal } from "react-native";
+import { BlurView } from "expo-blur";
 import { useState } from "react";
 
 export default function FilterSortControls({
@@ -39,11 +40,13 @@ export default function FilterSortControls({
       {/* CATEGORY MODAL */}
       <Modal transparent visible={showCategories} animationType="fade">
         <Pressable
-          className="absolute inset-0 bg-black/40"
+          className="absolute inset-0"
           onPress={() => setShowCategories(false)}
-        />
+        >
+          <BlurView intensity={50} tint="dark" style={{ flex: 1 }} />
+        </Pressable>
         <View className="flex-1 justify-center items-center px-6">
-          <View className="bg-bigbox border border-smallbox rounded-2xl w-full max-w-sm">
+          <View className="bg-bigbox border-2 border-darkgreen rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
             {categoryOptions.length === 0 ? (
               <View className="px-5 py-4">
                 <Text className="text-darkgreen font-semibold text-center">No categories</Text>
@@ -74,11 +77,13 @@ export default function FilterSortControls({
       {/* SORT MODAL */}
       <Modal transparent visible={showSort} animationType="fade">
         <Pressable
-          className="absolute inset-0 bg-black/40"
+          className="absolute inset-0"
           onPress={() => setShowSort(false)}
-        />
+        >
+          <BlurView intensity={50} tint="dark" style={{ flex: 1 }} />
+        </Pressable>
         <View className="flex-1 justify-center items-center px-6">
-          <View className="bg-bigbox border border-smallbox rounded-2xl w-full max-w-sm">
+          <View className="bg-bigbox border-2 border-darkgreen rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
             <Pressable
               onPress={() => {
                 setSortOrder("desc");
