@@ -15,9 +15,9 @@ const Leaderboard = () => {
       
       <View style={styles.prizesRow}>
         <Text style={styles.prizesLabel}>EcoPoint Prizes:</Text>
-        <View style={[styles.prizeBadge, {backgroundColor: '#ffd700'}]}><Text style={styles.prizeText}>1500</Text></View>
-        <View style={[styles.prizeBadge, {backgroundColor: '#d3d3d3'}]}><Text style={styles.prizeText}>1000</Text></View>
-        <View style={[styles.prizeBadge, {backgroundColor: '#ffb38a'}]}><Text style={styles.prizeText}>500</Text></View>
+        <View style={[styles.prizeBadge, {backgroundColor: '#ffd700'}]}><Text style={styles.prizeText}>First</Text></View>
+        <View style={[styles.prizeBadge, {backgroundColor: '#d3d3d3'}]}><Text style={styles.prizeText}>Second</Text></View>
+        <View style={[styles.prizeBadge, {backgroundColor: '#ffb38a'}]}><Text style={styles.prizeText}>Third</Text></View>
       </View>
 
       <View style={styles.listContainer}>
@@ -40,9 +40,12 @@ const Leaderboard = () => {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: '#E9DCC3', // <--- Culoarea "Beige"
-    margin: 20,
+    marginHorizontal: 20,
+    marginTop: 28,
+    marginBottom: 28,
     borderRadius: 20,
     padding: 20,
+    opacity: 0.5,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,

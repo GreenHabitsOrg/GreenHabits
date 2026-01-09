@@ -1,18 +1,27 @@
 import React from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
+import { View, Text, StyleSheet, Image, Platform } from 'react-native';
 
-const RecyclingMap = () => {
+// Optional: if `react-native-maps` is installed, developer can replace the placeholder
+// code below with a real MapView. For now we accept an optional `mapImage` prop
+// or show the placeholder with instructions.
+const RecyclingMap = ({ mapImage = null }) => {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Recycling Map</Text>
-      
+
       <View style={styles.mapContainer}>
-        {/* Aici poți pune o imagine reală cu o hartă din assets sau un URL */}
-        {/* Deocamdată folosim un View colorat ca placeholder */}
-        <View style={styles.mapPlaceholder}>
+        {mapImage ? (
+          <Image source={mapImage} style={styles.mapImage} resizeMode="cover" />
+        ) : (
+          <View style={styles.mapPlaceholder}>
             <Text style={styles.mapText}>Map View Placeholder</Text>
             <Text style={styles.locationText}>Pittsburg - Antioch - Brentwood</Text>
-        </View>
+            <Text style={styles.hintText}>
+              To enable a real map, install `react-native-maps` and replace this
+              placeholder with a MapView component.
+            </Text>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -21,8 +30,8 @@ const RecyclingMap = () => {
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    marginTop: 20,
-    marginBottom: 10,
+    marginTop: 30,
+    marginBottom: 24,
   },
   title: {
     fontSize: 22,
@@ -57,6 +66,18 @@ const styles = StyleSheet.create({
     color: '#555',
     fontSize: 12,
     marginTop: 5,
+  }
+  ,
+  hintText: {
+    color: '#2b6cb0',
+    fontSize: 11,
+    marginTop: 8,
+    textAlign: 'center',
+    paddingHorizontal: 8,
+  },
+  mapImage: {
+    width: '100%',
+    height: '100%',
   }
 });
 

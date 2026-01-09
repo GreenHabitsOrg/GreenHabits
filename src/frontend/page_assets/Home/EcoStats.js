@@ -28,9 +28,10 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#DDE6DE', // <--- Culoarea "BigBox"
     marginHorizontal: 20,
+    marginTop: 26,
+    marginBottom: 26,
     borderRadius: 15,
     padding: 20,
-    marginBottom: 20,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,

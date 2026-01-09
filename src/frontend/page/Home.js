@@ -10,6 +10,10 @@ import EcoStats from '../page_assets/Home/EcoStats';
 import EcoThought from '../page_assets/Home/EcoThought';
 import NavBar from '../page_assets/Common/NavBar';
 
+import headerImg from '../page_assets/Home/assets/logo.png';
+import heroBanner from '../page_assets/Home/assets/green_leafs.png';
+import ecoThoughtImg from '../page_assets/Home/assets/red_leafs.png';
+
 export default function Home() {
   const scrollY = new Animated.Value(0);
 
@@ -26,12 +30,12 @@ export default function Home() {
         )}
         scrollEventThrottle={16}
       >
-        <HomeHeader />
-        <HeroSection />
-        <RecyclingMap />
+          <HomeHeader logoSource={headerImg} />
+          <HeroSection bannerSource={heroBanner} />
+          <EcoStats />
+          <EcoThought containerImage={ecoThoughtImg} />
+          <RecyclingMap /* mapImage={mapImg} */ />
         <Leaderboard />
-        <EcoStats />
-        <EcoThought />
         <View style={{ height: 80 }} />
       </Animated.ScrollView>
 
