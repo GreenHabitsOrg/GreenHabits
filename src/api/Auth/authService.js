@@ -9,28 +9,31 @@ import {doc,setDoc,getDoc,serverTimestamp} from "firebase/firestore";
 
 export async function registerUserWithEmail(email, password, additionalData) {
     try {
-        const object=await createUserWithEmailAndPassword(auth, email,password);
+        const object = await createUserWithEmailAndPassword(auth, email, password);
         const user = object.user;
-        await setDoc(doc(db,"users",user.id),{
-         uid: user.uid,
-         email:user.email,
-         displayName: "",
-         joinedAt: serverTimestamp(),
-         points:0,
-         completedHabits:[],
-         streaks:0
-         });
-         return user;
-    }catch(error){
-    console.error("Error registering user: ", error);
+        await setDoc(doc(db, "users", user.uid), {
+            uid: user.uid,
+            email: user.email,
+            displayName: "",
+            joinedAt: serverTimestamp(),
+            points: 0,
+            completedHabits: [],
+            streaks: 0
+        });
+        return user;
+    } catch (error) {
+        console.error("Error registering user: ", error);
+        throw new Error(error.message || "Registration failed");
     }
 }
 
 export async function loginUserWithEmail(email, password) {
     try {
-        return await signInWithEmailAndPassword(auth, email, password);
-    }catch(error){
-    console.error("Error logging in user: ", error);
+        const result = await signInWithEmailAndPassword(auth, email, password);
+        return result;
+    } catch (error) {
+        console.error("Error logging in user: ", error);
+        throw new Error(error.message || "Login failed");
     }
 }
 
@@ -38,23 +41,24 @@ const provider = new GoogleAuthProvider();
 
 export async function loginUserWithGoogle() {
     try {
-        const object= await signinWithPopup(auth, provider);
-        const user= object.user;
+        const object = await signInWithPopup(auth, provider);
+        const user = object.user;
 
-        const userSnapShot= await getDoc(doc(db,"users",user.uid));
-        if(!userSnapShot.exists()){
-            await setDoc(doc(db,"users",user.uid),{
+        const userSnapShot = await getDoc(doc(db, "users", user.uid));
+        if (!userSnapShot.exists()) {
+            await setDoc(doc(db, "users", user.uid), {
                 uid: user.uid,
-                email:user.email,
+                email: user.email,
                 displayName: user.displayName,
                 joinedAt: serverTimestamp(),
-                points:0,
-                completedHabits:[],
-                streaks:0
+                points: 0,
+                completedHabits: [],
+                streaks: 0
             });
         }
         return user;
-    }catch(error){
-    console.error("Error logging in with Google: ", error);
+    } catch (error) {
+        console.error("Error logging in with Google: ", error);
+        throw new Error(error.message || "Google login failed");
     }
 }

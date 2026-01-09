@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { View, Text, Pressable, FlatList, ActivityIndicator } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
   getRewardsFromFirestore,
@@ -110,14 +111,16 @@ const categoryOptions = useMemo(() => {
 
   if (loading) {
     return (
-      <View className="flex-1 bg-fundal items-center justify-center">
-        <ActivityIndicator size="large" color="#2D5016" />
-      </View>
+      <SafeAreaView className="flex-1 bg-fundal" edges={['top', 'bottom']}>
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator size="large" color="#2D5016" />
+        </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View className="flex-1 bg-fundal">
+    <SafeAreaView className="flex-1 bg-fundal" edges={['top', 'bottom']}>
       {/* Modals */}
       <PopupRedeem
         showPopup={showPopup}
@@ -130,13 +133,19 @@ const categoryOptions = useMemo(() => {
         setShowDetails={setShowDetails}
       />
 
-      {/* Header */}
+      {/* Header with points prominently displayed on the side */}
       <View className="px-6 pt-6 pb-4">
-        <Text className="text-2xl font-extrabold text-center text-darkgreen">
-          Redeem your prize!
-        </Text>
-        <Text className="text-center text-darkgreen mt-1">
-          You have <Text className="font-bold">{userPoints}</Text> Eco Points!
+        <View className="flex-row items-center justify-between mb-2">
+          <Text className="text-2xl font-extrabold text-darkgreen flex-1">
+            Redeem your prize!
+          </Text>
+          <View className="bg-darkgreen px-4 py-2 rounded-full">
+            <Text className="text-white font-bold text-lg">{userPoints}</Text>
+            <Text className="text-white text-xs">Points</Text>
+          </View>
+        </View>
+        <Text className="text-darkgreen">
+          Choose your reward from the options below
         </Text>
       </View>
 
@@ -173,23 +182,34 @@ const categoryOptions = useMemo(() => {
       </View>
 
       {/* Rewards list */}
-      <FlatList
-        data={filteredRewards}
-        keyExtractor={(item, index) => item.id ?? item.name ?? String(index)}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerClassName="px-4 pb-6"
-        renderItem={({ item }) => (
-          <RewardCard
-            reward={item}
-            userPoints={userPoints}
-            favorites={favorites}
-            toggleFav={toggleFav}
-            claimReward={claimReward}
-            setShowDetails={setShowDetails}
-          />
-        )}
-      />
-    </View>
+      {sortFavorites && filteredRewards.length === 0 ? (
+        <View className="flex-1 items-center justify-center px-6">
+          <Text className="text-darkgreen text-lg text-center font-semibold">
+            No favorites yet!
+          </Text>
+          <Text className="text-darkgreen text-center mt-2">
+            Tap the star icon on any reward to add it to your favorites!
+          </Text>
+        </View>
+      ) : (
+        <FlatList
+          data={filteredRewards}
+          keyExtractor={(item, index) => item.id ?? item.name ?? String(index)}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerClassName="px-6 pb-6"
+          renderItem={({ item }) => (
+            <RewardCard
+              reward={item}
+              userPoints={userPoints}
+              favorites={favorites}
+              toggleFav={toggleFav}
+              claimReward={claimReward}
+              setShowDetails={setShowDetails}
+            />
+          )}
+        />
+      )}
+    </SafeAreaView>
   );
 }

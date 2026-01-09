@@ -4,11 +4,13 @@ export default function AuthHeader({ isLoginMode }) {
   return (
     <View className="items-center mb-6">
       {/* Logo */}
-      <Image
-        source={require("./logo.png")}
-        resizeMode="contain"
-        className="w-full h-32 mb-4 rounded-2xl"
-      />
+      <View className="w-96 h-36 mb-16 overflow-hidden shadow-lg rounded-2xl">
+        <Image
+          source={require("./logo.png")}
+          resizeMode="contain"
+          className="w-full h-full"
+        />
+      </View>
 
       {/* Title */}
       <Text className="text-2xl font-bold text-darkgreen text-center">

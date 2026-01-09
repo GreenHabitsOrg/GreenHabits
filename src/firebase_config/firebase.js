@@ -1,14 +1,22 @@
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
+import {
+  FIREBASE_API_KEY,
+  FIREBASE_AUTH_DOMAIN,
+  FIREBASE_PROJECT_ID,
+  FIREBASE_STORAGE_BUCKET,
+  FIREBASE_MESSAGING_SENDER_ID,
+  FIREBASE_APP_ID
+} from "@env";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDXD3vAEtaKSr6YzDNdTRZfi4pcIAdqWZw",
-  authDomain: "greenhabits-627a4.firebaseapp.com",
-  projectId: "greenhabits-627a4",
-  storageBucket: "greenhabits-627a4.firebasestorage.app",
-  messagingSenderId: "189097871019",
-  appId: "1:189097871019:web:3bd4f89e7dd71d7cf319ee"
+  apiKey: FIREBASE_API_KEY,
+  authDomain: FIREBASE_AUTH_DOMAIN,
+  projectId: FIREBASE_PROJECT_ID,
+  storageBucket: FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: FIREBASE_MESSAGING_SENDER_ID,
+  appId: FIREBASE_APP_ID
 };
 
 const app = initializeApp(firebaseConfig);
