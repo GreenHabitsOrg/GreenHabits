@@ -1,11 +1,8 @@
 import React, { useState, useEffect } from "react"; // 1. Importam useState si useEffect
 import { StatusBar } from "expo-status-bar";
-import { View, ActivityIndicator } from 'react-native';
 import Splash from './src/frontend/page_assets/Common/Splash';
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "./src/firebase_config/firebase";
 import { AuthProvider, useAuthContext } from './src/context/AuthContext';
 
 
