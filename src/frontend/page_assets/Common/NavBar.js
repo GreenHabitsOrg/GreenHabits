@@ -31,7 +31,7 @@ export default function NavBar({ scrollY }) {
           style={styles.icon}
           onPress={() => {
             const names = navigation.getState()?.routeNames || [];
-            if (names.includes('Redeem')) navigation.navigate('Redeem');
+            if (names.includes('Friends')) navigation.navigate('Friends');
           }}
         >
           <Ionicons name="people-outline" size={22} color="#6B7A6B" />
@@ -42,6 +42,15 @@ export default function NavBar({ scrollY }) {
           onPress={() => {
             const names = navigation.getState()?.routeNames || [];
             if (names.includes('Profile')) navigation.navigate('Profile');
+          }}
+        >
+          <Ionicons name="person-outline" size={22} color="#6B7A6B" />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.icon}
+          onPress={() => {
+            const names = navigation.getState()?.routeNames || [];
+            if (names.includes('Redeem')) navigation.navigate('Redeem');
           }}
         >
           <Ionicons name="person-outline" size={22} color="#6B7A6B" />
