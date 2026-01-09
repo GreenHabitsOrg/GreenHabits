@@ -41,7 +41,7 @@ const Login = () => {
         }
     }
     // Your login component implementation here
-    return ();
+    return (null);
 }
 
 export default Login;
