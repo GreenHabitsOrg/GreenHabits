@@ -8,6 +8,7 @@ import {
 export function useAuth() {
   const [isLoginMode, setIsLoginMode] = useState(true);
   const [email, setEmail] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
@@ -66,7 +67,12 @@ export function useAuth() {
           return;
         }
 
-        const result = await registerUserWithEmail(email, password);
+        if(!displayName || displayName.trim().length < 2 || displayName.trim().length > 8) {
+          setError("Display name must be between 2 and 8 characters");
+          return;
+        }
+
+        const result = await registerUserWithEmail(email, password, displayName);
         if (!result) {
           setError("Registration failed. Email may already be in use.");
           return null;
@@ -100,6 +106,8 @@ export function useAuth() {
     setPassword,
     confirmPassword,
     setConfirmPassword,
+    displayName,
+    setDisplayName, 
     error,
     submitAuth,
     loginUserWithGoogle: googleAuth

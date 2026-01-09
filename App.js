@@ -6,6 +6,7 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "./src/firebase_config/firebase";
+import { AuthProvider, useAuthContext } from './src/context/AuthContext';
 
 
 import Home from "./src/frontend/page/Home"; 
@@ -15,46 +16,37 @@ import Profile from "./src/frontend/page/Profile";
 
 const Stack = createNativeStackNavigator();
 
+function RootNavigator(){
+  const {user,loading } = useAuthContext();
 
-
-export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false); 
-  const [checkingAuth, setCheckingAuth] = useState(true);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setIsAuthenticated(!!user);
-      setCheckingAuth(false);
-    });
-    return unsubscribe;
-  }, []);
-
-  // While auth state is being determined show a visual splash
-  // to avoid rendering an empty Navigator which causes the error.
-  if (checkingAuth) {
+   if (loading) {
     return <Splash />;
   }
 
   return (
-    <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {isAuthenticated ? (
-          // Daca utilizatorul E LOGAT -> Arata Home
+        {user ? (
+          // --- ZONA PROTEJATĂ (Utilizator Logat) ---
           <>
             <Stack.Screen name="Home" component={Home} />
             <Stack.Screen name="Redeem" component={Redeem} />
             <Stack.Screen name="Profile" component={Profile} />
           </>
         ) : (
-          // Daca utilizatorul NU E LOGAT -> Arata Auth
-          <Stack.Screen name="Auth">
-            {/* AICI ESTE MODIFICAREA: Trimitem functia setIsAuthenticated ca un prop */}
-            {(props) => <Auth {...props} setIsAuthenticated={setIsAuthenticated} />}
-          </Stack.Screen>
+          // --- ZONA PUBLICĂ (Login/Register) ---
+          <Stack.Screen name="Auth" component={Auth} />
         )}
-
       </Stack.Navigator>
-      <StatusBar style="auto" />
-    </NavigationContainer>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <NavigationContainer>
+        <RootNavigator />
+        <StatusBar style="auto" />
+      </NavigationContainer>
+    </AuthProvider>
   );
 }
