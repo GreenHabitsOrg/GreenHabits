@@ -426,5 +426,67 @@ export const userService = {
       console.error('Error updating profile info:', error);
       throw error;
     }
+  },
+
+  // ═══════════════════════════════════════
+  // 12. UPDATE USER POINTS - Actualizare puncte după completarea task-ului
+  // ═══════════════════════════════════════
+  async updateUserPoints(userId, points) {
+    try {
+      const userRef = doc(db, 'users', userId);
+      const userSnap = await getDoc(userRef);
+      
+      if (!userSnap.exists()) {
+        throw new Error('User not found');
+      }
+      
+      const userData = userSnap.data();
+      const stats = userData.stats || {};
+      
+      // Actualizează punctele
+      const newTotalPoints = (stats.totalPoints || 0) + points;
+      const newAvailablePoints = (stats.availablePoints || 0) + points;
+      const newXp = (stats.xp || 0) + points;
+      const newLevel = Math.floor(newXp / 100) + 1;
+      const newCompletedHabits = (stats.completedHabits || 0) + 1;
+      
+      // Actualizează streak
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const lastActivity = stats.lastActivityDate?.toDate ? stats.lastActivityDate.toDate() : null;
+      let newStreak = stats.currentStreak || 0;
+      
+      if (lastActivity) {
+        lastActivity.setHours(0, 0, 0, 0);
+        const daysDiff = Math.floor((today - lastActivity) / (1000 * 60 * 60 * 24));
+        
+        if (daysDiff === 1) {
+          newStreak += 1; // Continuă streak-ul
+        } else if (daysDiff > 1) {
+          newStreak = 1; // Reset streak
+        }
+        // daysDiff === 0 → aceeași zi, nu modifica streak
+      } else {
+        newStreak = 1; // Primul task
+      }
+      
+      await updateDoc(userRef, {
+        'stats.totalPoints': newTotalPoints,
+        'stats.availablePoints': newAvailablePoints,
+        'stats.xp': newXp,
+        'stats.level': newLevel,
+        'stats.completedHabits': newCompletedHabits,
+        'stats.currentStreak': newStreak,
+        'stats.longestStreak': Math.max(stats.longestStreak || 0, newStreak),
+        'stats.lastActivityDate': serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+      
+      console.log('[userService] User points updated:', points, 'New total:', newTotalPoints);
+      return true;
+    } catch (error) {
+      console.error('Error updating user points:', error);
+      throw error;
+    }
   }
 };
