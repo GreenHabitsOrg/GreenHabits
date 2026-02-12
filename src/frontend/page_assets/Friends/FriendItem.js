@@ -1,40 +1,70 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from './colors';
 
-const FriendItem = ({ username, tasks, co2, streak }) => (
-  <View style={styles.friendItem}>
-    <LinearGradient
-      colors={['#C5D9D0', '#DDE6DE']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.avatarGradient}
-    >
-      <View style={styles.avatarPlaceholder}>
-        <Text style={styles.avatarText}>{username.charAt(0).toUpperCase()}</Text>
+const FriendItem = ({ friendId, username, photoURL, tasks, co2, streak, onRemove }) => {
+  
+  const handleRemove = () => {
+    Alert.alert(
+      'Remove Friend',
+      `Are you sure you want to remove ${username} from your friends?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Remove', 
+          style: 'destructive',
+          onPress: () => {
+            if (onRemove) {
+              onRemove(friendId);
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  return (
+    <View style={styles.friendItem}>
+      <LinearGradient
+        colors={['#C5D9D0', '#DDE6DE']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.avatarGradient}
+      >
+        <View style={styles.avatarPlaceholder}>
+          <Text style={styles.avatarText}>{username.charAt(0).toUpperCase()}</Text>
+        </View>
+      </LinearGradient>
+      
+      <View style={styles.friendInfo}>
+        <Text style={styles.username}>{username}</Text>
+        <View style={styles.statsRow}>
+          <View style={styles.statBadge}>
+            <Text style={styles.statIcon}>✓</Text>
+            <Text style={styles.statText}>{tasks}</Text>
+          </View>
+          <View style={styles.statBadge}>
+            <Text style={styles.statIcon}>🌍</Text>
+            <Text style={styles.statText}>{co2}</Text>
+          </View>
+          <View style={styles.statBadge}>
+            <Text style={styles.statIcon}>🔥</Text>
+            <Text style={styles.statText}>{streak}d</Text>
+          </View>
+        </View>
       </View>
-    </LinearGradient>
-    
-    <View style={styles.friendInfo}>
-      <Text style={styles.username}>{username}</Text>
-      <View style={styles.statsRow}>
-        <View style={styles.statBadge}>
-          <Text style={styles.statIcon}>✓</Text>
-          <Text style={styles.statText}>{tasks}</Text>
-        </View>
-        <View style={styles.statBadge}>
-          <Text style={styles.statIcon}>🌍</Text>
-          <Text style={styles.statText}>{co2}</Text>
-        </View>
-        <View style={styles.statBadge}>
-          <Text style={styles.statIcon}>🔥</Text>
-          <Text style={styles.statText}>{streak}d</Text>
-        </View>
-      </View>
+
+      {/* Remove Button */}
+      <TouchableOpacity 
+        style={styles.removeButton}
+        onPress={handleRemove}
+      >
+        <Text style={styles.removeIcon}>×</Text>
+      </TouchableOpacity>
     </View>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   friendItem: {
@@ -99,6 +129,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.darkgreen,
     fontWeight: '600',
+  },
+  removeButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(211, 47, 47, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  removeIcon: {
+    fontSize: 24,
+    color: '#D32F2F',
+    fontWeight: '700',
   },
 });
 

@@ -1,31 +1,95 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, TouchableWithoutFeedback, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, TouchableWithoutFeedback, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import RequestItem from './RequestItem';
 import { colors } from './colors';
+import { friendRequestService } from '../../../api/Friends/friendRequestService';
 
-const PendingRequestsModal = ({ visible, onClose, sentRequests = [], onAcceptFriend }) => {
-  const [receivedRequests, setReceivedRequests] = useState([
-    { username: 'AlexGreen22' },
-    { username: 'EcoWarrior99' },
-  ]);
+const PendingRequestsModal = ({ visible, onClose, onAcceptFriend }) => {
+  const [receivedRequests, setReceivedRequests] = useState([]);
+  const [sentRequests, setSentRequests] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const formattedSentRequests = sentRequests.map(username => ({ username }));
+  // Încarcă requests când se deschide modal-ul
+  useEffect(() => {
+    if (visible) {
+      loadRequests();
+    }
+  }, [visible]);
 
-  const handleAccept = (username) => {
-    setReceivedRequests(receivedRequests.filter(req => req.username !== username));
-    if (onAcceptFriend) {
-      onAcceptFriend(username);
+  const loadRequests = async () => {
+    try {
+      setLoading(true);
+      const [received, sent] = await Promise.all([
+        friendRequestService.getReceivedRequests(),
+        friendRequestService.getSentRequests()
+      ]);
+      setReceivedRequests(received);
+      setSentRequests(sent);
+    } catch (error) {
+      console.error('Error loading requests:', error);
+      Alert.alert('Error', 'Failed to load friend requests');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleDecline = (username) => {
-    setReceivedRequests(receivedRequests.filter(req => req.username !== username));
+  const handleAccept = async (senderId) => {
+    try {
+      setRefreshing(true);
+      await friendRequestService.acceptFriendRequest(senderId);
+      
+      Alert.alert('Success! 🎉', 'Friend request accepted');
+      
+      // Reîncarcă requests
+      await loadRequests();
+      
+      // Notifică componenta părinte să reîncarce friends
+      if (onAcceptFriend) {
+        onAcceptFriend();
+      }
+    } catch (error) {
+      console.error('Error accepting friend request:', error);
+      Alert.alert('Error', error.message || 'Failed to accept friend request');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
-  const handleCancel = (username) => {
-    console.log('Canceling request to:', username);
+  const handleDecline = async (senderId) => {
+    try {
+      setRefreshing(true);
+      await friendRequestService.declineFriendRequest(senderId);
+      
+      Alert.alert('Declined', 'Friend request declined');
+      
+      // Reîncarcă requests
+      await loadRequests();
+    } catch (error) {
+      console.error('Error declining friend request:', error);
+      Alert.alert('Error', error.message || 'Failed to decline friend request');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleCancel = async (recipientId) => {
+    try {
+      setRefreshing(true);
+      await friendRequestService.cancelSentRequest(recipientId);
+      
+      Alert.alert('Cancelled', 'Friend request cancelled');
+      
+      // Reîncarcă requests
+      await loadRequests();
+    } catch (error) {
+      console.error('Error cancelling request:', error);
+      Alert.alert('Error', error.message || 'Failed to cancel request');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   return (
@@ -44,60 +108,73 @@ const PendingRequestsModal = ({ visible, onClose, sentRequests = [], onAcceptFri
               <Text style={styles.modalTitle}>Friend Requests</Text>
               <Text style={styles.modalSubtitle}>Manage your pending connections</Text>
               
-              <ScrollView style={styles.scrollContainer} showsVerticalScrollIndicator={false}>
-                <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>Received</Text>
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{receivedRequests.length}</Text>
-                    </View>
-                  </View>
-                  
-                  {receivedRequests.length > 0 ? (
-                    receivedRequests.map((request, index) => (
-                      <RequestItem
-                        key={`received-${index}`}
-                        username={request.username}
-                        type="received"
-                        onAccept={handleAccept}
-                        onDecline={handleDecline}
-                      />
-                    ))
-                  ) : (
-                    <View style={styles.emptyState}>
-                      <Text style={styles.emptyEmoji}>🌱</Text>
-                      <Text style={styles.emptyText}>No pending requests</Text>
-                    </View>
-                  )}
+              {loading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="large" color="#255938" />
+                  <Text style={styles.loadingText}>Loading requests...</Text>
                 </View>
-
-                <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>Sent</Text>
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{formattedSentRequests.length}</Text>
+              ) : (
+                <ScrollView style={styles.scrollContainer} showsVerticalScrollIndicator={false}>
+                  {/* RECEIVED REQUESTS */}
+                  <View style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                      <Text style={styles.sectionTitle}>Received</Text>
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{receivedRequests.length}</Text>
+                      </View>
                     </View>
+                    
+                    {receivedRequests.length > 0 ? (
+                      receivedRequests.map((request) => (
+                        <RequestItem
+                          key={request.id}
+                          username={request.senderUsername}
+                          photoURL={request.senderPhotoURL}
+                          type="received"
+                          onAccept={() => handleAccept(request.senderId)}
+                          onDecline={() => handleDecline(request.senderId)}
+                          disabled={refreshing}
+                        />
+                      ))
+                    ) : (
+                      <View style={styles.emptyState}>
+                        <Text style={styles.emptyEmoji}>🌱</Text>
+                        <Text style={styles.emptyText}>No pending requests</Text>
+                      </View>
+                    )}
                   </View>
-                  
-                  {formattedSentRequests.length > 0 ? (
-                    formattedSentRequests.map((request, index) => (
-                      <RequestItem
-                        key={`sent-${index}`}
-                        username={request.username}
-                        type="sent"
-                        onCancel={handleCancel}
-                      />
-                    ))
-                  ) : (
-                    <View style={styles.emptyState}>
-                      <Text style={styles.emptyEmoji}>✨</Text>
-                      <Text style={styles.emptyText}>No sent requests</Text>
-                    </View>
-                  )}
-                </View>
-              </ScrollView>
 
-              <TouchableOpacity onPress={onClose}>
+                  {/* SENT REQUESTS */}
+                  <View style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                      <Text style={styles.sectionTitle}>Sent</Text>
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{sentRequests.length}</Text>
+                      </View>
+                    </View>
+                    
+                    {sentRequests.length > 0 ? (
+                      sentRequests.map((request) => (
+                        <RequestItem
+                          key={request.id}
+                          username={request.recipientUsername}
+                          photoURL={request.recipientPhotoURL}
+                          type="sent"
+                          onCancel={() => handleCancel(request.recipientId)}
+                          disabled={refreshing}
+                        />
+                      ))
+                    ) : (
+                      <View style={styles.emptyState}>
+                        <Text style={styles.emptyEmoji}>✨</Text>
+                        <Text style={styles.emptyText}>No sent requests</Text>
+                      </View>
+                    )}
+                  </View>
+                </ScrollView>
+              )}
+
+              <TouchableOpacity onPress={onClose} disabled={refreshing}>
                 <LinearGradient
                   colors={['#2d7a52', '#255938']}
                   style={styles.closeButton}
@@ -157,6 +234,16 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     textAlign: 'center',
     fontWeight: '500',
+  },
+  loadingContainer: {
+    paddingVertical: 60,
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#255938',
+    fontWeight: '600',
   },
   scrollContainer: {
     maxHeight: 400,

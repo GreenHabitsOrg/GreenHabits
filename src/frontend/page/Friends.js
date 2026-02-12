@@ -1,27 +1,60 @@
-import React, { useState } from 'react';
-import { StyleSheet, StatusBar, View, Text } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, StatusBar, View, Text, ActivityIndicator } from 'react-native';
 import { Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FriendsLeaderboard from '../page_assets/Friends/FriendsLeaderboard';
 import FriendsList from '../page_assets/Friends/FriendsList';
 import NavBar from '../page_assets/Common/NavBar';
-import { friendsData } from '../page_assets/Friends/FriendsData';
+import { friendsService } from '../../api/Friends/friendService';
 
 export default function Friends() {
   const scrollY = new Animated.Value(0);
-  const [friends, setFriends] = useState(friendsData);
+  const [friends, setFriends] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const handleAcceptFriend = (username) => {
-    // Add new friend to the list
-    const newFriend = {
-      username: username,
-      tasks: '0',
-      co2: '0kg',
-      streak: '0'
-    };
-    setFriends([...friends, newFriend]);
+  // Fetch friends la încărcarea paginii
+  useEffect(() => {
+    loadFriends();
+  }, []);
+
+  const loadFriends = async () => {
+    try {
+      setLoading(true);
+      const friendsList = await friendsService.getFriendsList();
+      setFriends(friendsList);
+    } catch (error) {
+      console.error('Error loading friends:', error);
+      setError('Failed to load friends');
+    } finally {
+      setLoading(false);
+    }
   };
+
+  const handleAcceptFriend = async () => {
+    // Reîncarcă lista după accept
+    await loadFriends();
+  };
+
+  const handleRemoveFriend = async (friendId) => {
+    try {
+      await friendsService.removeFriend(friendId);
+      // Reîncarcă lista
+      await loadFriends();
+    } catch (error) {
+      console.error('Error removing friend:', error);
+    }
+  };
+
+  if (loading) {
+    return (
+      <View style={[styles.mainContainer, styles.centerContent]}>
+        <ActivityIndicator size="large" color="#255938" />
+        <Text style={styles.loadingText}>Loading friends...</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.mainContainer}>
@@ -60,7 +93,12 @@ export default function Friends() {
           </Text>
 
           <FriendsLeaderboard friends={friends} />
-          <FriendsList friends={friends} onAcceptFriend={handleAcceptFriend} />
+          <FriendsList 
+            friends={friends} 
+            onAcceptFriend={handleAcceptFriend}
+            onRemoveFriend={handleRemoveFriend}
+            onRefresh={loadFriends}
+          />
         </Animated.ScrollView>
 
         <NavBar scrollY={scrollY} />
@@ -74,6 +112,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F5EFE6',
     position: 'relative',
+  },
+  centerContent: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#255938',
+    fontWeight: '600',
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -98,61 +146,58 @@ const styles = StyleSheet.create({
     width: 280,
     height: 280,
     borderRadius: 140,
-    backgroundColor: '#E9DCC3',
-    opacity: 0.5,
+    backgroundColor: '#DDE6DE',
+    opacity: 0.4,
   },
-  
-  // Modern Header
+
+  // Header Styles
   headerContainer: {
-    paddingHorizontal: 24,
-    paddingTop: 10,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
+    alignItems: 'center',
+    marginBottom: 12,
+    marginTop: 8,
   },
   headerTitle: {
     fontSize: 32,
-    fontWeight: '300',
-    color: '#255938',
-  },
-  headerTitleAccent: {
-    fontSize: 40,
     fontWeight: '800',
     color: '#255938',
-    marginTop: -5,
+    letterSpacing: -0.5,
   },
-  subHeader: {
-    color: '#B39283',
-    paddingHorizontal: 24,
-    marginBottom: 20,
-    fontSize: 14,
-    fontWeight: '600',
+  headerTitleAccent: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: '#2d7a52',
+    letterSpacing: -0.5,
+    marginTop: -8,
   },
-  
-  // Friend Count Badge
   friendCountBadge: {
-    backgroundColor: '#255938',
+    backgroundColor: 'rgba(45, 122, 82, 0.15)',
+    borderRadius: 16,
     paddingVertical: 10,
     paddingHorizontal: 16,
-    borderRadius: 20,
     alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#255938',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 5,
+    borderWidth: 2,
+    borderColor: '#2d7a52',
   },
   friendCountValue: {
-    color: '#F5EFE6',
-    fontWeight: 'bold',
-    fontSize: 20,
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#255938',
   },
   friendCountLabel: {
-    color: '#C5D9D0',
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '600',
+    color: '#2d7a52',
+    marginTop: -2,
     textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  subHeader: {
+    fontSize: 15,
+    color: '#7A8B82',
+    marginBottom: 24,
+    fontWeight: '500',
+    lineHeight: 22,
   },
 });

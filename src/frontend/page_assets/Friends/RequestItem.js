@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from './colors';
 
-const RequestItem = ({ username, type, onAccept, onDecline, onCancel }) => (
+const RequestItem = ({ username, photoURL, type, onAccept, onDecline, onCancel, disabled }) => (
   <View style={styles.requestItem}>
     <LinearGradient
       colors={['#C5D9D0', '#DDE6DE']}
@@ -26,9 +26,12 @@ const RequestItem = ({ username, type, onAccept, onDecline, onCancel }) => (
     <View style={styles.actionButtons}>
       {type === 'received' ? (
         <>
-          <TouchableOpacity onPress={() => onAccept(username)}>
+          <TouchableOpacity 
+            onPress={onAccept}
+            disabled={disabled}
+          >
             <LinearGradient
-              colors={['#2d7a52', '#255938']}
+              colors={disabled ? ['#C5D9D0', '#DDE6DE'] : ['#2d7a52', '#255938']}
               style={styles.acceptButton}
             >
               <Text style={styles.acceptButtonText}>✓</Text>
@@ -36,16 +39,18 @@ const RequestItem = ({ username, type, onAccept, onDecline, onCancel }) => (
           </TouchableOpacity>
           
           <TouchableOpacity 
-            style={styles.declineButton} 
-            onPress={() => onDecline(username)}
+            style={[styles.declineButton, disabled && styles.disabledButton]} 
+            onPress={onDecline}
+            disabled={disabled}
           >
             <Text style={styles.declineButtonText}>✕</Text>
           </TouchableOpacity>
         </>
       ) : (
         <TouchableOpacity 
-          style={styles.cancelButton} 
-          onPress={() => onCancel(username)}
+          style={[styles.cancelButton, disabled && styles.disabledButton]} 
+          onPress={onCancel}
+          disabled={disabled}
         >
           <Text style={styles.cancelButtonText}>Cancel</Text>
         </TouchableOpacity>
@@ -119,37 +124,40 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   acceptButtonText: {
-    color: '#fff',
+    fontSize: 20,
     fontWeight: '800',
-    fontSize: 18,
+    color: '#fff',
   },
   declineButton: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderWidth: 2,
-    borderColor: colors.earth,
+    backgroundColor: 'rgba(211, 47, 47, 0.15)',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(211, 47, 47, 0.3)',
   },
   declineButtonText: {
-    color: colors.earth,
+    fontSize: 20,
     fontWeight: '800',
-    fontSize: 18,
+    color: '#D32F2F',
   },
   cancelButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: 'rgba(122, 139, 130, 0.15)',
     borderWidth: 1.5,
-    borderColor: colors.earth,
+    borderColor: 'rgba(122, 139, 130, 0.3)',
   },
   cancelButtonText: {
-    color: colors.earth,
-    fontWeight: '700',
     fontSize: 13,
+    fontWeight: '700',
+    color: colors.earth,
+  },
+  disabledButton: {
+    opacity: 0.5,
   },
 });
 

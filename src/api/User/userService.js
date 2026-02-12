@@ -112,6 +112,33 @@ export const userService = {
     }
   },
 
+  // Adaugă această funcție în userService
+async migrateUserToSocial(userId) {
+  try {
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+    
+    if (userSnap.exists()) {
+      const userData = userSnap.data();
+      
+      // Dacă nu are social, adaugă-l
+      if (!userData.social) {
+        await updateDoc(userRef, {
+          social: {
+            friendsCount: 0,
+            followersCount: 0,
+            followingCount: 0,
+            isPublicProfile: true
+          }
+        });
+        console.log('User migrated to include social fields');
+      }
+    }
+  } catch (error) {
+    console.error('Error migrating user:', error);
+  }
+},
+
   // ═══════════════════════════════════════
   // 4. STATS - Actualizează statistici după habit completion
   // ═══════════════════════════════════════
@@ -492,3 +519,5 @@ export const userService = {
     }
   }
 };
+
+
