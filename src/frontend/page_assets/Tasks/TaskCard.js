@@ -5,7 +5,7 @@ import { auth } from '../../../firebase_config/firebase';
 import { statsService } from '../../../api/Stats/statsService';
 import { userService } from '../../../api/User/userService';
 
-export default function TaskCard({ category, title, description, points, emoji, taskId, co2, onTaskCompleted }) {
+export default function TaskCard({ category, title, description, points, emoji, taskId, co2, study, onTaskCompleted }) {
   const [showInfo, setShowInfo] = useState(false);
   const [validating, setValidating] = useState(false);
 
@@ -49,37 +49,51 @@ export default function TaskCard({ category, title, description, points, emoji, 
   return (
     <>
       <View style={styles.card}>
-        <View style={styles.header}>
-          <View style={styles.titleRow}>
-            <Text style={styles.category}>{category} </Text>
-            <Text style={styles.title}>{title}</Text>
-          </View>
-          <View style={styles.badgeContainer}>
-            <Text style={styles.points}>X {emoji}</Text>
-          </View>
+        {/* Title + Category on same line */}
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.category}> • {category}</Text>
         </View>
         
-        <Text style={styles.description}>{description}</Text>
-        
+        {/* Description */}
+        <Pressable onPress={() => setShowInfo(true)}>
+          <Text style={styles.description} numberOfLines={2}>{description}</Text>
+        </Pressable>
+
+        {/* Footer: Points + Action */}
         <View style={styles.footer}>
-          <Pressable 
-            style={styles.infoButton}
-            onPress={() => setShowInfo(true)}
-          >
-            <Text style={styles.infoText}>?</Text>
-          </Pressable>
-          
-          <Pressable 
-            style={[styles.validateButton, validating && styles.validatingButton]}
-            onPress={handleValidate}
-            disabled={validating}
-          >
-            {validating ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.validateText}>Validate</Text>
+          <View style={styles.rewardSection}>
+            <Text style={styles.emoji}>{emoji}</Text>
+            <Text style={styles.rewardLabel}>REWARD</Text>
+            <Text style={styles.pointsText}>
+              {points} <Text style={styles.pointsUnit}>pts</Text>
+            </Text>
+            {co2 && (
+              <Text style={styles.co2Text}>🌱 {co2} kg CO₂</Text>
             )}
-          </Pressable>
+          </View>
+
+          <View style={styles.actionButtons}>
+            <Pressable 
+              style={styles.infoButton}
+              onPress={() => setShowInfo(true)}
+              hitSlop={10}
+            >
+              <Text style={styles.infoIcon}>ℹ</Text>
+            </Pressable>
+            
+            <Pressable 
+              style={[styles.validateButton, validating && styles.validatingButton]}
+              onPress={handleValidate}
+              disabled={validating}
+            >
+              {validating ? (
+                <ActivityIndicator size="small" color="#F5EFE6" />
+              ) : (
+                <Text style={styles.validateText}>Complete</Text>
+              )}
+            </Pressable>
+          </View>
         </View>
       </View>
 
@@ -87,6 +101,11 @@ export default function TaskCard({ category, title, description, points, emoji, 
         visible={showInfo}
         onClose={() => setShowInfo(false)}
         title={title}
+        description={description}
+        category={category}
+        points={points}
+        co2={co2}
+        study={study}
       />
     </>
   );
@@ -94,80 +113,126 @@ export default function TaskCard({ category, title, description, points, emoji, 
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#C5D9D0',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
+    backgroundColor: 'rgba(197, 217, 208, 0.4)',
+    borderColor: 'rgba(37, 89, 56, 0.2)',
+    borderWidth: 1.5,
+    borderRadius: 16,
+    padding: 14,
+    paddingTop: 14,
+    marginBottom: 14,
+    overflow: 'hidden',
+    shadowColor: 'transparent',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    elevation: 0,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  emoji: {
+    fontSize: 28,
+    marginRight: 0,
     marginBottom: 8,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
     flexWrap: 'wrap',
-  },
-  category: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#255938',
-  },
-  badgeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  points: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#255938',
+    marginBottom: 8,
   },
   title: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: '700',
     color: '#255938',
-    marginBottom: 4,
+    lineHeight: 24,
+  },
+  category: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#B39283',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   description: {
-    fontSize: 12,
-    color: '#255938',
-    marginBottom: 12,
+    fontSize: 14,
+    color: '#5c7a65',
+    lineHeight: 20,
+    marginBottom: 16,
   },
   footer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 10,
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
   },
-  validateButton: {
-    backgroundColor: '#255938',
-    paddingVertical: 6,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    alignItems: 'center',
+  rewardSection: {
+    alignItems: 'flex-start',
   },
-  validateText: {
-    color: '#FFFFFF',
+  rewardLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#B39283',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: 2,
+    textAlign: 'left',
+  },
+  pointsText: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#255938',
+    marginBottom: 2,
+    textAlign: 'left',
+  },
+  pointsUnit: {
+    fontSize: 14,
+    fontWeight: '400',
+    color: '#5c7a65',
+  },
+  co2Text: {
     fontSize: 12,
     fontWeight: '600',
+    color: '#255938',
+    textAlign: 'left',
   },
-  validatingButton: {
-    opacity: 0.6,
+  actionButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
   },
   infoButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#255938',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'transparent',
+    borderWidth: 1.5,
+    borderColor: '#B39283',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  infoText: {
-    color: '#FFFFFF',
-    fontSize: 16,
+  infoIcon: {
+    fontSize: 18,
+    color: '#B39283',
+    fontWeight: '900',
+  },
+  validateButton: {
+    backgroundColor: '#255938',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 100,
+    shadowColor: '#255938',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  validateText: {
+    color: '#F5EFE6',
+    fontSize: 13,
     fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  validatingButton: {
+    opacity: 0.6,
   },
 });

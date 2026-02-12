@@ -4,7 +4,7 @@ import TaskCard from './TaskCard';
 import { GetDailyTasks } from '../../../api/Tasks/GetTasks';
 import Splash from '../Common/Splash';
 
-export default function TasksList() {
+export default function TasksList({ onTaskCompleted }) {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -14,6 +14,8 @@ export default function TasksList() {
       try {
         setLoading(true);
         const dailyTasks = await GetDailyTasks(1000); // ✅ Folosim funcția nouă cu 1000 maxPoints
+        console.log('Fetched tasks:', dailyTasks);
+        console.log('First task study field:', dailyTasks[0]?.study);
         setTasks(dailyTasks);
       } catch (error) {
         setError("Failed to load tasks.");
@@ -61,6 +63,8 @@ export default function TasksList() {
           points={task.points}
           co2={task.co2}
           emoji={task.emoji}
+          study={task.study}
+          onTaskCompleted={onTaskCompleted}
         />
       ))}
     </View>

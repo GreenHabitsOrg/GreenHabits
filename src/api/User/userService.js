@@ -488,5 +488,25 @@ export const userService = {
       console.error('Error updating user points:', error);
       throw error;
     }
+  },
+
+  // ═══════════════════════════════════════
+  // 13. GET USER POINTS - Preia punctele disponibile ale user-ului
+  // ═══════════════════════════════════════
+  async getUserPoints(userId) {
+    try {
+      const userRef = doc(db, 'users', userId);
+      const userSnap = await getDoc(userRef);
+      
+      if (!userSnap.exists()) {
+        return 0;
+      }
+      
+      const userData = userSnap.data();
+      return userData.stats?.availablePoints || 0;
+    } catch (error) {
+      console.error('Error getting user points:', error);
+      return 0;
+    }
   }
 };
