@@ -80,14 +80,15 @@ export const useStats = (selectedDate = null, viewMode = 'monthly') => {
     const grouped = groupActionsByTitle(completions);
     setActions(grouped);
     
-    // Calculează total CO2 din datele reale ale task-urilor
-    const totalCO2 = completions.reduce((sum, completion) => sum + (completion.co2 || 0), 0);
+    // Get all completions for streak/task counting and total CO2 from user profile
+    const { userService } = await import('../../../api/User/userService');
+    const userProfile = await userService.getUserProfile(userId);
+    const totalCO2 = userProfile?.stats?.carbonSaved || 0;
     setTotal(totalCO2.toFixed(2));
     
     // Pentru vizualizarea zilnică, nu e nevoie de markedDates
     setMarkedDates({});
     
-    // Get all completions for streak/task counting
     const allCompletions = await statsService.getAllStatsForUser(userId);
     setTotalTasks(allCompletions.length);
     const { current, longest } = calculateStreaks(allCompletions);
@@ -116,8 +117,10 @@ export const useStats = (selectedDate = null, viewMode = 'monthly') => {
     const grouped = groupActionsByTitle(completions);
     setActions(grouped);
     
-    // Calculează total CO2 din datele reale ale task-urilor
-    const totalCO2 = completions.reduce((sum, completion) => sum + (completion.co2 || 0), 0);
+    // Get total CO2 from user profile
+    const { userService } = await import('../../../api/User/userService');
+    const userProfile = await userService.getUserProfile(userId);
+    const totalCO2 = userProfile?.stats?.carbonSaved || 0;
     setTotal(totalCO2.toFixed(2));
     
     // Preia zilele marcate din statsService
@@ -146,8 +149,10 @@ export const useStats = (selectedDate = null, viewMode = 'monthly') => {
     const grouped = groupActionsByTitle(completions);
     setActions(grouped);
     
-    // Calculează total CO2
-    const totalCO2 = completions.reduce((sum, completion) => sum + (completion.co2 || 0), 0);
+    // Get total CO2 from user profile
+    const { userService } = await import('../../../api/User/userService');
+    const userProfile = await userService.getUserProfile(userId);
+    const totalCO2 = userProfile?.stats?.carbonSaved || 0;
     setTotal(totalCO2.toFixed(2));
     
     // Calculează numărul total de task-uri
