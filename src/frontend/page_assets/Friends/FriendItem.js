@@ -1,20 +1,36 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from './colors';
 
 const FriendItem = ({ username, tasks, co2, streak }) => (
   <View style={styles.friendItem}>
-    <View style={styles.avatarContainer}>
+    <LinearGradient
+      colors={['#C5D9D0', '#DDE6DE']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.avatarGradient}
+    >
       <View style={styles.avatarPlaceholder}>
         <Text style={styles.avatarText}>{username.charAt(0).toUpperCase()}</Text>
       </View>
-    </View>
+    </LinearGradient>
+    
     <View style={styles.friendInfo}>
       <Text style={styles.username}>{username}</Text>
-      <View style={styles.statsContainer}>
-        <Text style={styles.statText}>{tasks} tasks</Text>
-        <Text style={styles.statText}>{co2} CO2</Text>
-        <Text style={styles.statText}>{streak} day streak</Text>
+      <View style={styles.statsRow}>
+        <View style={styles.statBadge}>
+          <Text style={styles.statIcon}>✓</Text>
+          <Text style={styles.statText}>{tasks}</Text>
+        </View>
+        <View style={styles.statBadge}>
+          <Text style={styles.statIcon}>🌍</Text>
+          <Text style={styles.statText}>{co2}</Text>
+        </View>
+        <View style={styles.statBadge}>
+          <Text style={styles.statIcon}>🔥</Text>
+          <Text style={styles.statText}>{streak}d</Text>
+        </View>
       </View>
     </View>
   </View>
@@ -24,24 +40,34 @@ const styles = StyleSheet.create({
   friendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: 'rgba(197, 217, 208, 0.3)',
   },
-  avatarContainer: {
-    marginRight: 15,
+  avatarGradient: {
+    borderRadius: 25,
+    padding: 2,
+    marginRight: 12,
   },
   avatarPlaceholder: {
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: colors.smallbox,
+    backgroundColor: '#fff',
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarText: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontSize: 22,
+    fontWeight: '800',
     color: colors.darkgreen,
   },
   friendInfo: {
@@ -49,17 +75,30 @@ const styles = StyleSheet.create({
   },
   username: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '700',
     color: colors.darkgreen,
-    marginBottom: 4,
+    marginBottom: 6,
   },
-  statsContainer: {
-    flexDirection: 'column',
+  statsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  statBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bigbox,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    gap: 4,
+  },
+  statIcon: {
+    fontSize: 12,
   },
   statText: {
     fontSize: 12,
-    color: colors.earth,
-    marginBottom: 2,
+    color: colors.darkgreen,
+    fontWeight: '600',
   },
 });
 
