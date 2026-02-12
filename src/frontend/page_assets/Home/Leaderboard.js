@@ -1,96 +1,166 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useNavigation } from '@react-navigation/native';
 
 const Leaderboard = () => {
+  const navigation = useNavigation();
+  
   const users = [
-    { name: 'Jane Dop', tasks: '142 tasks', points: '1500', color: '#ffd700' },
-    { name: 'Jane Moe', tasks: '120 tasks', points: '1100', color: '#d3d3d3' },
-    { name: 'Pane Doe', tasks: '100 tasks', points: '1000', color: '#ffb38a' },
-    { name: 'Jave Doe', tasks: '42 tasks', points: '600', color: 'transparent' },
+    { name: 'Jane Dop', tasks: 142, points: 1500, medal: '🥇', gradient: ['#FFD700', '#FFA500'] },
+    { name: 'Jane Moe', tasks: 120, points: 1100, medal: '🥈', gradient: ['#C0C0C0', '#A8A8A8'] },
+    { name: 'Pane Doe', tasks: 100, points: 1000, medal: '🥉', gradient: ['#CD7F32', '#B87333'] },
+    { name: 'Jave Doe', tasks: 42, points: 600, medal: '4', gradient: ['#E0E0E0', '#BDBDBD'] },
   ];
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.title}>Monthly Leaderboard</Text>
-      
-      <View style={styles.prizesRow}>
-        <Text style={styles.prizesLabel}>EcoPoint Prizes:</Text>
-        <View style={[styles.prizeBadge, {backgroundColor: '#ffd700'}]}><Text style={styles.prizeText}>First</Text></View>
-        <View style={[styles.prizeBadge, {backgroundColor: '#d3d3d3'}]}><Text style={styles.prizeText}>Second</Text></View>
-        <View style={[styles.prizeBadge, {backgroundColor: '#ffb38a'}]}><Text style={styles.prizeText}>Third</Text></View>
+    <TouchableOpacity 
+      style={styles.card}
+      onPress={() => navigation.navigate('Friends')}
+      activeOpacity={0.8}
+    >
+      <View style={styles.headerRow}>
+        <Text style={styles.icon}>🏆</Text>
+        <Text style={styles.title}>Top Eco Warriors</Text>
       </View>
 
       <View style={styles.listContainer}>
         {users.map((user, index) => (
-          <View key={index} style={styles.userRow}>
-            <Text style={styles.userName}>{user.name}</Text>
-            <Text style={styles.userTasks}>{user.tasks}</Text>
-            <View style={[styles.pointsBadge, user.color !== 'transparent' ? { backgroundColor: user.color } : null]}>
-              <Text style={styles.pointsText}>{user.points} EcoPoints</Text>
+          <View key={index} style={[styles.userRow, index < users.length - 1 && styles.borderBottom]}>
+            <View style={styles.leftSection}>
+              <LinearGradient
+                colors={user.gradient}
+                style={styles.medalBadge}
+              >
+                <Text style={styles.medalText}>{user.medal}</Text>
+              </LinearGradient>
+              <View style={styles.userInfo}>
+                <Text style={styles.userName}>{user.name}</Text>
+                <Text style={styles.userTasks}>{user.tasks} tasks</Text>
+              </View>
+            </View>
+            <View style={styles.pointsBadge}>
+              <Text style={styles.pointsNumber}>{user.points}</Text>
+              <Text style={styles.pointsLabel}>pts</Text>
             </View>
           </View>
         ))}
       </View>
 
-      <Text style={styles.footerText}>You are on the 21st position</Text>
-    </View>
+      <View style={styles.yourRankSection}>
+        <Text style={styles.rankIcon}>👤</Text>
+        <Text style={styles.footerText}>You're ranked #21</Text>
+      </View>
+    </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#E9DCC3', // <--- Culoarea "Beige"
     marginHorizontal: 20,
-    marginTop: 28,
-    marginBottom: 28,
-    borderRadius: 20,
-    padding: 20,
-    opacity: 0.5,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 4,
+    marginBottom: 100,
+    paddingVertical: 8,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  icon: {
+    fontSize: 28,
+    marginRight: 10,
   },
   title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#B39283', // <--- Culoarea "Earth" pentru titlu
-    marginBottom: 10,
-    textAlign: 'center',
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#255938',
   },
-  prizesRow: {
+  listContainer: {
+    backgroundColor: '#DDE6DE',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 20,
+  },
+  userRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  borderBottom: {
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(37, 89, 56, 0.1)',
+    marginBottom: 8,
+  },
+  leftSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  medalBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+  },
+  medalText: {
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  userInfo: {
+    flex: 1,
+  },
+  userName: {
+    fontWeight: '700',
+    color: '#255938',
+    fontSize: 16,
+    marginBottom: 2,
+  },
+  userTasks: {
+    color: '#b39283',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  pointsBadge: {
+    alignItems: 'flex-end',
+  },
+  pointsNumber: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#255938',
+  },
+  pointsLabel: {
+    fontSize: 12,
+    color: '#b39283',
+    fontWeight: '600',
+    marginTop: -2,
+  },
+  yourRankSection: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
+    backgroundColor: '#C5D9D0',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    marginTop: 8,
   },
-  prizesLabel: {
-    color: '#8c6b5d', // O nuanță derivată din Earth
-    marginRight: 10,
-    fontWeight: '600',
+  rankIcon: {
+    fontSize: 20,
+    marginRight: 8,
   },
-  prizeBadge: {
-    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, marginHorizontal: 3,
-  },
-  prizeText: { fontSize: 12, fontWeight: 'bold', color: '#333' },
-  listContainer: {
-    backgroundColor: 'rgba(255,255,255,0.5)',
-    borderRadius: 15, padding: 10,
-  },
-  userRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)',
-  },
-  userName: { fontWeight: 'bold', color: '#255938', width: '25%' },
-  userTasks: { color: '#555', width: '25%', fontSize: 12 },
-  pointsBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10 },
-  pointsText: { fontSize: 12, fontWeight: 'bold', color: '#333' },
   footerText: {
-    textAlign: 'center', marginTop: 15,
-    color: '#255938', // DarkGreen
-    fontWeight: 'bold', fontSize: 16,
-  }
+    color: '#255938',
+    fontWeight: '700',
+    fontSize: 16,
+  },
 });
 
 export default Leaderboard;
