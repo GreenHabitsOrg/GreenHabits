@@ -1,12 +1,14 @@
 import { View, Text, StyleSheet } from "react-native";
 import { LinearGradient } from 'expo-linear-gradient';
 
-const Stat = ({ icon, value, label, color }) => (
+const Stat = ({ icon, value, label, color, decimals }) => (
   <View style={styles.stat}>
     <View style={[styles.iconContainer, { backgroundColor: color + '15' }]}>
       <Text style={styles.icon}>{icon}</Text>
     </View>
-    <Text style={styles.value}>{value}</Text>
+    <Text style={styles.value}>
+      {decimals ? (typeof value === 'number' ? value.toFixed(decimals) : '0.00') : value}
+    </Text>
     <Text style={styles.label}>{label}</Text>
   </View>
 );
@@ -41,6 +43,7 @@ const ProfileStats = ({ profile }) => {
           value={stats.carbonSaved || 0}
           label="CO₂ Saved"
           color="#2d7a52"
+          decimals={2}
         />
       </View>
     </View>

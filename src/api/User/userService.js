@@ -175,7 +175,7 @@ export const userService = {
         completedHabits: (stats.completedHabits || 0) + 1,
         completedToday: (stats.completedToday || 0) + 1,
         treesPlanted: Math.round(((stats.treesPlanted || 0) + (impact.treesPlanted || 0)) * 10) / 10,
-        carbonSaved: Math.round(((stats.carbonSaved || 0) + (impact.carbonSaved || 0)) * 10) / 10,
+        carbonSaved: Math.round(((stats.carbonSaved || 0) + (impact.carbonSaved || 0)) * 100) / 100,
         waterSaved: Math.round((stats.waterSaved || 0) + (impact.waterSaved || 0)),
         plasticAvoided: Math.round(((stats.plasticAvoided || 0) + (impact.plasticAvoided || 0)) * 10) / 10,
         categoryStats
@@ -449,7 +449,7 @@ export const userService = {
       const newXp = (stats.xp || 0) + points;
       const newLevel = Math.floor(newXp / 100) + 1;
       const newCompletedHabits = (stats.completedHabits || 0) + 1;
-      const newCarbonSaved = Math.round(((stats.carbonSaved || 0) + co2) * 10) / 10;
+      const newCarbonSaved = Math.round(((stats.carbonSaved || 0) + co2) * 100) / 100;
       
       // Actualizează streak
       const today = new Date();
