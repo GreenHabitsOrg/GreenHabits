@@ -1,105 +1,143 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from './colors';
 
 const FriendsLeaderboard = ({ friends }) => {
   // Sort friends by tasks (descending) and take top 3
   const topFriends = [...friends]
     .sort((a, b) => parseInt(b.tasks) - parseInt(a.tasks))
-    .slice(0, 3)
-    .map(friend => ({
-      name: friend.username,
-      tasks: `${friend.tasks} tasks`,
-      points: `${parseInt(friend.tasks) * 10} EcoPoints` // Calculate points based on tasks
-    }));
+    .slice(0, 3);
+
+  const getMedalEmoji = (index) => {
+    if (index === 0) return '🥇';
+    if (index === 1) return '🥈';
+    if (index === 2) return '🥉';
+    return '🏅';
+  };
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Friends Leaderboard</Text>
+      <Text style={styles.title}>Top Eco-Warriors</Text>
+      <Text style={styles.subtitle}>This month's leaderboard</Text>
       
-      <View style={styles.listContainer}>
+      <View style={styles.podiumContainer}>
         {topFriends.map((friend, index) => (
-          <View 
-            key={index} 
-            style={[
-              styles.friendRow,
-              index === topFriends.length - 1 && styles.lastFriendRow // Remove border on last item
-            ]}
-          >
-            <Text style={styles.friendName}>{friend.name}</Text>
-            <Text style={styles.friendTasks}>{friend.tasks}</Text>
-            <Text style={styles.friendPoints}>{friend.points}</Text>
+          <View key={index} style={styles.podiumItem}>
+            <LinearGradient
+              colors={index === 0 ? ['#FFD700', '#FFA500'] : index === 1 ? ['#C0C0C0', '#A9A9A9'] : ['#CD7F32', '#8B4513']}
+              style={styles.podiumCard}
+            >
+              <Text style={styles.podiumMedal}>{getMedalEmoji(index)}</Text>
+              <Text style={styles.podiumName} numberOfLines={1}>{friend.username}</Text>
+              <Text style={styles.podiumTasks}>{friend.tasks} tasks</Text>
+              <Text style={styles.podiumPoints}>{parseInt(friend.tasks) * 10} pts</Text>
+            </LinearGradient>
           </View>
         ))}
       </View>
 
-      <Text style={styles.positionText}>You are on the 4th position</Text>
+      <View style={styles.yourPosition}>
+        <Text style={styles.positionText}>Your rank: <Text style={styles.positionRank}>4th</Text></Text>
+        <Text style={styles.positionSubtext}>Keep going to climb up!</Text>
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.bigbox,
-    margin: 20,
-    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: 24,
     padding: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 4,
+    shadowRadius: 12,
+    elevation: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(37, 89, 56, 0.1)',
   },
   title: {
-    fontSize: 22,
-    fontWeight: 'bold',
+    fontSize: 24,
+    fontWeight: '800',
     color: colors.darkgreen,
-    marginBottom: 15,
+    marginBottom: 4,
     textAlign: 'center',
   },
-  listContainer: {
-    backgroundColor: colors.fundal,
-    borderRadius: 15,
-    padding: 15,
-    marginBottom: 15,
+  subtitle: {
+    fontSize: 13,
+    color: colors.earth,
+    textAlign: 'center',
+    marginBottom: 20,
+    fontWeight: '500',
   },
-  friendRow: {
+  podiumContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    marginBottom: 20,
+  },
+  podiumItem: {
+    flex: 1,
+    marginHorizontal: 4,
+  },
+  podiumCard: {
+    borderRadius: 16,
+    padding: 16,
     alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
+    justifyContent: 'center',
+    minHeight: 160,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
   },
-  lastFriendRow: {
-    borderBottomWidth: 0, // Remove border on last item
+  podiumMedal: {
+    fontSize: 40,
+    marginBottom: 10,
   },
-  friendName: {
-    fontWeight: 'bold',
-    color: colors.darkgreen,
-    flex: 1,
-    fontSize: 16,
-  },
-  friendTasks: {
-    color: colors.earth,
-    flex: 1,
+  podiumName: {
     fontSize: 14,
+    fontWeight: '700',
+    color: '#fff',
+    marginBottom: 6,
     textAlign: 'center',
   },
-  friendPoints: {
-    color: colors.darkgreen,
-    flex: 1,
-    fontSize: 14,
-    textAlign: 'right',
+  podiumTasks: {
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.9)',
     fontWeight: '600',
+    marginBottom: 4,
+  },
+  podiumPoints: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#fff',
+  },
+  yourPosition: {
+    backgroundColor: colors.bigbox,
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
   },
   positionText: {
-    textAlign: 'center',
-    color: colors.darkgreen,
-    fontWeight: 'bold',
     fontSize: 16,
-    marginTop: 5,
-  }
+    color: colors.darkgreen,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  positionRank: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.darkgreen,
+  },
+  positionSubtext: {
+    fontSize: 12,
+    color: colors.earth,
+    fontStyle: 'italic',
+  },
 });
 
 export default FriendsLeaderboard;

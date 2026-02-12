@@ -1,39 +1,50 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from './colors';
 
 const RequestItem = ({ username, type, onAccept, onDecline, onCancel }) => (
   <View style={styles.requestItem}>
-    <View style={styles.avatarContainer}>
+    <LinearGradient
+      colors={['#C5D9D0', '#DDE6DE']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.avatarGradient}
+    >
       <View style={styles.avatarPlaceholder}>
         <Text style={styles.avatarText}>{username.charAt(0).toUpperCase()}</Text>
       </View>
-    </View>
+    </LinearGradient>
+    
     <View style={styles.requestInfo}>
       <Text style={styles.username}>{username}</Text>
       <Text style={styles.requestType}>
-        {type === 'received' ? 'Wants to be your friend' : 'Request sent'}
+        {type === 'received' ? 'Wants to connect' : 'Pending'}
       </Text>
     </View>
+    
     <View style={styles.actionButtons}>
       {type === 'received' ? (
         <>
-          <TouchableOpacity 
-            style={[styles.actionButton, styles.acceptButton]} 
-            onPress={() => onAccept(username)}
-          >
-            <Text style={styles.acceptButtonText}>Accept</Text>
+          <TouchableOpacity onPress={() => onAccept(username)}>
+            <LinearGradient
+              colors={['#2d7a52', '#255938']}
+              style={styles.acceptButton}
+            >
+              <Text style={styles.acceptButtonText}>✓</Text>
+            </LinearGradient>
           </TouchableOpacity>
+          
           <TouchableOpacity 
-            style={[styles.actionButton, styles.declineButton]} 
+            style={styles.declineButton} 
             onPress={() => onDecline(username)}
           >
-            <Text style={styles.declineButtonText}>Decline</Text>
+            <Text style={styles.declineButtonText}>✕</Text>
           </TouchableOpacity>
         </>
       ) : (
         <TouchableOpacity 
-          style={[styles.actionButton, styles.cancelButton]} 
+          style={styles.cancelButton} 
           onPress={() => onCancel(username)}
         >
           <Text style={styles.cancelButtonText}>Cancel</Text>
@@ -47,25 +58,34 @@ const styles = StyleSheet.create({
   requestItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bigbox,
-    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    borderRadius: 16,
     padding: 12,
-    marginBottom: 10,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: 'rgba(197, 217, 208, 0.5)',
   },
-  avatarContainer: {
+  avatarGradient: {
+    borderRadius: 22.5,
+    padding: 2,
     marginRight: 12,
   },
   avatarPlaceholder: {
     width: 45,
     height: 45,
     borderRadius: 22.5,
-    backgroundColor: colors.smallbox,
+    backgroundColor: '#fff',
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarText: {
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: 20,
+    fontWeight: '800',
     color: colors.darkgreen,
   },
   requestInfo: {
@@ -73,49 +93,62 @@ const styles = StyleSheet.create({
   },
   username: {
     fontSize: 15,
-    fontWeight: 'bold',
+    fontWeight: '700',
     color: colors.darkgreen,
-    marginBottom: 2,
+    marginBottom: 3,
   },
   requestType: {
     fontSize: 12,
     color: colors.earth,
+    fontWeight: '500',
   },
   actionButtons: {
     flexDirection: 'row',
-    gap: 6,
-  },
-  actionButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    gap: 8,
   },
   acceptButton: {
-    backgroundColor: colors.darkgreen,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.darkgreen,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
   },
   acceptButtonText: {
     color: '#fff',
-    fontWeight: '600',
-    fontSize: 13,
+    fontWeight: '800',
+    fontSize: 18,
   },
   declineButton: {
-    backgroundColor: colors.beige,
-    borderWidth: 1,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderWidth: 2,
     borderColor: colors.earth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   declineButtonText: {
     color: colors.earth,
-    fontWeight: '600',
-    fontSize: 13,
+    fontWeight: '800',
+    fontSize: 18,
   },
   cancelButton: {
-    backgroundColor: colors.beige,
-    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderWidth: 1.5,
     borderColor: colors.earth,
   },
   cancelButtonText: {
     color: colors.earth,
-    fontWeight: '600',
+    fontWeight: '700',
     fontSize: 13,
   },
 });

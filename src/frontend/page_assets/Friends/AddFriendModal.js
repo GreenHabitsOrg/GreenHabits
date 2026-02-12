@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TextInput, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
+import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from './colors';
 
 const AddFriendModal = ({ visible, onClose, onAddFriend }) => {
@@ -22,15 +24,17 @@ const AddFriendModal = ({ visible, onClose, onAddFriend }) => {
     >
       <TouchableWithoutFeedback onPress={onClose}>
         <View style={styles.modalOverlay}>
+          <BlurView intensity={30} tint="dark" style={styles.blurView} />
           <TouchableWithoutFeedback>
             <View style={styles.modalContent}>
-              <Text style={styles.modalTitle}>Add Friend</Text>
-              <Text style={styles.modalSubtitle}>Enter your friend's username</Text>
+              <Text style={styles.modalEmoji}>🤝</Text>
+              <Text style={styles.modalTitle}>Add New Friend</Text>
+              <Text style={styles.modalSubtitle}>Enter your friend's username to send a request</Text>
               
               <TextInput
                 style={styles.input}
                 placeholder="Username"
-                placeholderTextColor="#8c6b5d"
+                placeholderTextColor="#B39283"
                 value={friendName}
                 onChangeText={setFriendName}
                 autoCapitalize="none"
@@ -38,16 +42,22 @@ const AddFriendModal = ({ visible, onClose, onAddFriend }) => {
 
               <View style={styles.buttonRow}>
                 <TouchableOpacity 
-                  style={[styles.button, styles.cancelButton]} 
+                  style={styles.cancelButton} 
                   onPress={onClose}
                 >
                   <Text style={styles.cancelButtonText}>Cancel</Text>
                 </TouchableOpacity>
+                
                 <TouchableOpacity 
-                  style={[styles.button, styles.addButton]} 
                   onPress={handleAddFriend}
+                  disabled={!friendName.trim()}
                 >
-                  <Text style={styles.addButtonText}>Send Request</Text>
+                  <LinearGradient
+                    colors={friendName.trim() ? ['#2d7a52', '#255938'] : ['#C5D9D0', '#DDE6DE']}
+                    style={styles.addButton}
+                  >
+                    <Text style={[styles.addButtonText, !friendName.trim() && styles.disabledText]}>Send Request ✨</Text>
+                  </LinearGradient>
                 </TouchableOpacity>
               </View>
             </View>
@@ -61,73 +71,92 @@ const AddFriendModal = ({ visible, onClose, onAddFriend }) => {
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
   },
+  blurView: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
   modalContent: {
     backgroundColor: colors.fundal,
-    borderRadius: 20,
-    padding: 25,
+    borderRadius: 24,
+    padding: 28,
     width: '85%',
     maxWidth: 400,
-    elevation: 5,
+    elevation: 10,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    alignItems: 'center',
+  },
+  modalEmoji: {
+    fontSize: 56,
+    marginBottom: 12,
   },
   modalTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
+    fontSize: 26,
+    fontWeight: '800',
     color: colors.darkgreen,
-    marginBottom: 10,
+    marginBottom: 8,
     textAlign: 'center',
   },
   modalSubtitle: {
     fontSize: 14,
     color: colors.earth,
-    marginBottom: 20,
+    marginBottom: 24,
     textAlign: 'center',
+    lineHeight: 20,
   },
   input: {
-    backgroundColor: colors.bigbox,
-    borderRadius: 10,
-    padding: 15,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: 14,
+    padding: 16,
     fontSize: 16,
     color: colors.darkgreen,
-    marginBottom: 20,
-    borderWidth: 1,
+    marginBottom: 24,
+    borderWidth: 2,
     borderColor: colors.smallbox,
+    width: '100%',
+    fontWeight: '600',
   },
   buttonRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 10,
-  },
-  button: {
-    flex: 1,
-    padding: 15,
-    borderRadius: 10,
-    alignItems: 'center',
+    gap: 12,
+    width: '100%',
   },
   cancelButton: {
-    backgroundColor: colors.bigbox,
-    borderWidth: 1,
-    borderColor: colors.smallbox,
+    flex: 1,
+    padding: 16,
+    borderRadius: 14,
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    borderWidth: 2,
+    borderColor: colors.earth,
   },
   cancelButtonText: {
-    color: colors.darkgreen,
-    fontWeight: '600',
-    fontSize: 16,
+    color: colors.earth,
+    fontWeight: '700',
+    fontSize: 15,
   },
   addButton: {
-    backgroundColor: colors.darkgreen,
+    flex: 1,
+    padding: 16,
+    borderRadius: 14,
+    alignItems: 'center',
   },
   addButtonText: {
     color: '#fff',
-    fontWeight: '600',
-    fontSize: 16,
+    fontWeight: '700',
+    fontSize: 15,
+  },
+  disabledText: {
+    color: colors.darkgreen,
   },
 });
 
