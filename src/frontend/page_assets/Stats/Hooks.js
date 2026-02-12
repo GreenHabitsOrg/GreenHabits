@@ -8,24 +8,29 @@ import { statsService } from '../../../api/Stats/statsService';
  * Logica de business este în statsService
  * 
  * @param {Date|null} selectedDate - Data selectată în calendar (null = vizualizare lunară)
- * @returns {Object} { loading, actions, total, markedDates, refreshStats, error }
+ * @param {string} viewMode - 'daily', 'monthly', or 'total'
+ * @returns {Object} { loading, actions, total, markedDates, refreshStats, error, totalTasks, currentStreak, longestStreak }
  */
-export const useStats = (selectedDate = null) => {
+export const useStats = (selectedDate = null, viewMode = 'monthly') => {
   const [loading, setLoading] = useState(true);
   const [actions, setActions] = useState([]);
   const [total, setTotal] = useState('0.00');
   const [markedDates, setMarkedDates] = useState({});
   const [error, setError] = useState(null);
+  const [totalTasks, setTotalTasks] = useState(0);
+  const [currentStreak, setCurrentStreak] = useState(0);
+  const [longestStreak, setLongestStreak] = useState(0);
 
   useEffect(() => {
     loadStats();
-  }, [selectedDate]);
+  }, [selectedDate, viewMode]);
 
   const loadStats = async () => {
     const user = auth.currentUser;
     
     console.log('[useStats] Loading stats for user:', user?.uid);
     console.log('[useStats] Selected date:', selectedDate);
+    console.log('[useStats] View mode:', viewMode);
     
     if (!user) {
       console.log('[useStats] No authenticated user');
@@ -38,7 +43,10 @@ export const useStats = (selectedDate = null) => {
     setError(null);
 
     try {
-      if (selectedDate) {
+      if (viewMode === 'total') {
+        // Statistici pentru toate timpurile
+        await loadTotalStats(user.uid);
+      } else if (selectedDate) {
         // Statistici pentru o zi specifică
         await loadDailyStats(user.uid, selectedDate);
       } else {
@@ -50,6 +58,9 @@ export const useStats = (selectedDate = null) => {
       setError('Failed to load statistics');
       setActions([]);
       setTotal('0.00');
+      setTotalTasks(0);
+      setCurrentStreak(0);
+      setLongestStreak(0);
     } finally {
       setLoading(false);
     }
@@ -75,6 +86,13 @@ export const useStats = (selectedDate = null) => {
     
     // Pentru vizualizarea zilnică, nu e nevoie de markedDates
     setMarkedDates({});
+    
+    // Get all completions for streak/task counting
+    const allCompletions = await statsService.getAllStatsForUser(userId);
+    setTotalTasks(allCompletions.length);
+    const { current, longest } = calculateStreaks(allCompletions);
+    setCurrentStreak(current);
+    setLongestStreak(longest);
   };
 
   /**
@@ -106,6 +124,110 @@ export const useStats = (selectedDate = null) => {
     const marked = await statsService.getMarkedDatesForMonth(userId, year, month);
     console.log('[useStats] Marked dates:', marked);
     setMarkedDates(marked);
+    
+    // Get all completions for streak/task counting
+    const allCompletions = await statsService.getAllStatsForUser(userId);
+    setTotalTasks(allCompletions.length);
+    const { current, longest } = calculateStreaks(allCompletions);
+    setCurrentStreak(current);
+    setLongestStreak(longest);
+  };
+
+  /**
+   * Încarcă statisticile pentru toate timpurile
+   */
+  const loadTotalStats = async (userId) => {
+    console.log('[useStats] Loading total stats');
+    
+    // Preia toate completările
+    const completions = await statsService.getAllStatsForUser(userId);
+    console.log('[useStats] Total completions:', completions);
+    
+    const grouped = groupActionsByTitle(completions);
+    setActions(grouped);
+    
+    // Calculează total CO2
+    const totalCO2 = completions.reduce((sum, completion) => sum + (completion.co2 || 0), 0);
+    setTotal(totalCO2.toFixed(2));
+    
+    // Calculează numărul total de task-uri
+    setTotalTasks(completions.length);
+    
+    // Calculează streak-uri
+    const { current, longest } = calculateStreaks(completions);
+    setCurrentStreak(current);
+    setLongestStreak(longest);
+    
+    // Nu sunt necesare markedDates pentru vizualizarea totală
+    setMarkedDates({});
+  };
+
+  /**
+   * Calculează current streak și longest streak
+   */
+  const calculateStreaks = (completions) => {
+    if (completions.length === 0) {
+      return { current: 0, longest: 0 };
+    }
+
+    // Grupează completările pe zile
+    const dateSet = new Set();
+    completions.forEach(completion => {
+      if (completion.completedAt) {
+        const date = new Date(completion.completedAt);
+        const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        dateSet.add(dateKey);
+      }
+    });
+
+    const sortedDates = Array.from(dateSet).sort();
+    
+    let currentStreak = 0;
+    let longestStreak = 0;
+    let tempStreak = 0;
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    // Verifică dacă există completare astăzi sau ieri pentru current streak
+    const todayStr = formatDate(today);
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = formatDate(yesterday);
+    
+    if (sortedDates.includes(todayStr) || sortedDates.includes(yesterdayStr)) {
+      // Calculează current streak de la ultima zi completă
+      let checkDate = new Date(today);
+      if (!sortedDates.includes(todayStr)) {
+        checkDate = yesterday;
+      }
+      
+      while (sortedDates.includes(formatDate(checkDate))) {
+        currentStreak++;
+        checkDate.setDate(checkDate.getDate() - 1);
+      }
+    }
+    
+    // Calculează longest streak
+    for (let i = 0; i < sortedDates.length; i++) {
+      if (i === 0) {
+        tempStreak = 1;
+      } else {
+        const prevDate = new Date(sortedDates[i - 1]);
+        const currDate = new Date(sortedDates[i]);
+        const diffDays = Math.floor((currDate - prevDate) / (1000 * 60 * 60 * 24));
+        
+        if (diffDays === 1) {
+          tempStreak++;
+        } else {
+          longestStreak = Math.max(longestStreak, tempStreak);
+          tempStreak = 1;
+        }
+      }
+    }
+    longestStreak = Math.max(longestStreak, tempStreak);
+    
+    return { current: currentStreak, longest: longestStreak };
   };
 
   /**
@@ -153,6 +275,9 @@ export const useStats = (selectedDate = null) => {
     total,
     markedDates,
     error,
+    totalTasks,
+    currentStreak,
+    longestStreak,
     refreshStats: loadStats
   };
 };

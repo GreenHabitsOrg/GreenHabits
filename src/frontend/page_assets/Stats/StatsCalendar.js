@@ -64,6 +64,12 @@ const StatsCalendar = ({
   const handleDayPress = (d) => {
     if (!d) return;
     const date = new Date(year, month, d);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    // Don't allow selecting future dates
+    if (date > today) return;
+    
     // Daca apesi din nou pe data selectata, o deselectezi
     if (selectedDate && date.getTime() === selectedDate.getTime()) {
         setSelectedDate(null);
@@ -109,16 +115,32 @@ const StatsCalendar = ({
                                  selectedDate.getFullYear() === year && 
                                  selectedDate.getMonth() === month && 
                                  selectedDate.getDate() === d;
+              
+              // Check if date is in the future
+              const date = d ? new Date(year, month, d) : null;
+              const today = new Date();
+              today.setHours(0, 0, 0, 0);
+              const isFuture = date && date > today;
+              
               return (
                 <TouchableOpacity 
                     key={i} 
-                    style={[styles.dayCell, isSelected ? styles.selectedDay : null]} 
+                    style={[
+                      styles.dayCell, 
+                      isSelected && styles.selectedDay,
+                      marked && !isSelected && styles.markedDay,
+                      isFuture && styles.futureDay
+                    ]} 
                     onPress={() => handleDayPress(d)}
+                    disabled={isFuture}
                 >
-                  <Text style={[styles.dayText, isSelected ? { color: '#fff' } : null]}>
+                  <Text style={[
+                    styles.dayText, 
+                    isSelected && { color: '#fff' },
+                    isFuture && styles.futureDayText
+                  ]}>
                     {d===0 ? '' : d}
                   </Text>
-                  {marked && !isSelected ? <View style={styles.markDot} /> : null}
                 </TouchableOpacity>
               );
             })}
@@ -130,19 +152,88 @@ const StatsCalendar = ({
 };
 
 const styles = StyleSheet.create({
-  calendarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  chev: { color: '#255938', fontWeight: '700', fontSize: 24, paddingHorizontal: 10 },
-  pickers: { flexDirection: 'row' },
-  picker: { backgroundColor: '#DDEEE1', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, marginHorizontal: 4 },
-  pickerText: { color: '#255938', fontWeight: '600', fontSize: 16 },
-  weekdaysRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4, marginTop: 10, marginBottom: 5 },
-  weekday: { width: 36, textAlign: 'center', color: '#6B8F76', fontSize: 13, fontWeight: 'bold' },
-  calendarGrid: { marginTop: 5, backgroundColor: '#F5FFF5', borderRadius: 12, padding: 10 },
-  weekRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  dayCell: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' }, // Round cells
-  dayText: { color: '#255938', fontSize: 15 },
-  selectedDay: { backgroundColor: '#255938' },
-  markDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#B39283', position: 'absolute', bottom: 4 },
+  calendarHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  chev: {
+    color: '#255938',
+    fontWeight: '700',
+    fontSize: 24,
+    paddingHorizontal: 12,
+  },
+  pickers: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  picker: {
+    backgroundColor: 'rgba(37, 89, 56, 0.1)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  pickerText: {
+    color: '#255938',
+    fontWeight: '700',
+    fontSize: 16,
+  },
+  weekdaysRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  weekday: {
+    width: 36,
+    textAlign: 'center',
+    color: '#B39283',
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
+  calendarGrid: {
+    marginTop: 8,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 16,
+    padding: 12,
+  },
+  weekRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  dayCell: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  dayText: {
+    color: '#255938',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  selectedDay: {
+    backgroundColor: '#255938',
+    shadowColor: '#255938',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  markedDay: {
+    backgroundColor: '#C5D9D0',
+  },
+  futureDay: {
+    opacity: 0.3,
+  },
+  futureDayText: {
+    color: '#999',
+  },
 });
 
 export default StatsCalendar;

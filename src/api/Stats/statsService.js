@@ -132,6 +132,65 @@ export const statsService = {
   },
 
   // ═══════════════════════════════════════
+  // 3.5. GET ALL STATS - Preia toate completările unui user
+  // ═══════════════════════════════════════
+  /**
+   * Preia toate completările unui utilizator (pentru statistici all-time)
+   * 
+   * @param {string} userId - ID-ul utilizatorului
+   * @returns {Promise<Array>} Array de completări cu date task îmbinate
+   */
+  async getAllStatsForUser(userId) {
+    try {
+      // Preia toate completările (fără limitare de date)
+      const completionsRef = collection(db, 'users', userId, 'taskCompletions');
+      const q = query(
+        completionsRef,
+        orderBy('completedAt', 'desc')
+      );
+      
+      const snapshot = await getDocs(q);
+      
+      if (snapshot.empty) {
+        return [];
+      }
+      
+      // Extrage toate taskId-urile unice
+      const taskIds = [...new Set(snapshot.docs.map(doc => doc.data().taskId))];
+      
+      // Preia datele task-urilor din collection "tasks"
+      const tasksData = await this._fetchTasksData(taskIds);
+      
+      // Îmbină completările cu datele task-urilor
+      const completionsWithTaskData = [];
+      
+      snapshot.forEach((doc) => {
+        const completion = doc.data();
+        const taskData = tasksData[completion.taskId];
+        
+        if (taskData) {
+          completionsWithTaskData.push({
+            id: doc.id,
+            taskId: completion.taskId,
+            date: completion.date,
+            completedAt: completion.completedAt?.toDate ? completion.completedAt.toDate() : completion.completedAt,
+            // Date din task
+            title: taskData.title,
+            category: taskData.category,
+            points: taskData.points || 0,
+            co2: taskData.co2 || 0
+          });
+        }
+      });
+      
+      return completionsWithTaskData;
+    } catch (error) {
+      console.error('Error fetching all stats:', error);
+      throw error;
+    }
+  },
+
+  // ═══════════════════════════════════════
   // 4. GET MARKED DATES - Zilele cu activități
   // ═══════════════════════════════════════
   /**
