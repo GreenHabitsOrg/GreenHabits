@@ -21,8 +21,8 @@ export default function TaskCard({ category, title, description, points, emoji, 
       // 1. Salvează completarea task-ului în Stats
       await statsService.logTaskCompletion(user.uid, taskId);
       
-      // 2. Actualizează punctele user-ului în userService
-      await userService.updateUserPoints(user.uid, points);
+      // 2. Actualizează punctele și CO2 user-ului în userService
+      await userService.updateUserPoints(user.uid, points, co2 || 0);
       
       Alert.alert(
         'Success! 🎉',

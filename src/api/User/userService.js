@@ -431,7 +431,7 @@ export const userService = {
   // ═══════════════════════════════════════
   // 12. UPDATE USER POINTS - Actualizare puncte după completarea task-ului
   // ═══════════════════════════════════════
-  async updateUserPoints(userId, points) {
+  async updateUserPoints(userId, points, co2 = 0) {
     try {
       const userRef = doc(db, 'users', userId);
       const userSnap = await getDoc(userRef);
@@ -443,12 +443,13 @@ export const userService = {
       const userData = userSnap.data();
       const stats = userData.stats || {};
       
-      // Actualizează punctele
+      // Actualizează punctele și CO2
       const newTotalPoints = (stats.totalPoints || 0) + points;
       const newAvailablePoints = (stats.availablePoints || 0) + points;
       const newXp = (stats.xp || 0) + points;
       const newLevel = Math.floor(newXp / 100) + 1;
       const newCompletedHabits = (stats.completedHabits || 0) + 1;
+      const newCarbonSaved = Math.round(((stats.carbonSaved || 0) + co2) * 10) / 10;
       
       // Actualizează streak
       const today = new Date();
@@ -476,13 +477,14 @@ export const userService = {
         'stats.xp': newXp,
         'stats.level': newLevel,
         'stats.completedHabits': newCompletedHabits,
+        'stats.carbonSaved': newCarbonSaved,
         'stats.currentStreak': newStreak,
         'stats.longestStreak': Math.max(stats.longestStreak || 0, newStreak),
         'stats.lastActivityDate': serverTimestamp(),
         updatedAt: serverTimestamp()
       });
       
-      console.log('[userService] User points updated:', points, 'New total:', newTotalPoints);
+      console.log('[userService] User points and CO2 updated:', {points, co2, newTotalPoints, newCarbonSaved});
       return true;
     } catch (error) {
       console.error('Error updating user points:', error);
