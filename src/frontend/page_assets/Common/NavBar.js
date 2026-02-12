@@ -1,25 +1,17 @@
 import React from 'react';
-import { View, TouchableOpacity, Animated, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 
 export default function NavBar({ scrollY }) {
   const navigation = useNavigation();
 
-  const translateY = scrollY
-    ? scrollY.interpolate({
-        inputRange: [0, 60],
-        outputRange: [0, 70],
-        extrapolate: 'clamp',
-      })
-    : new Animated.Value(0);
-
   const state = navigation.getState?.() || {};
   const currentRouteName = state.routes && typeof state.index === 'number' ? state.routes[state.index]?.name : null;
   const isActive = (name) => currentRouteName === name;
 
   return (
-    <Animated.View style={[styles.container, { transform: [{ translateY }] }]}>
+    <View style={styles.container}>
       <View style={styles.row}>
         <TouchableOpacity
           style={styles.icon}
@@ -80,7 +72,7 @@ export default function NavBar({ scrollY }) {
           </View>
         </TouchableOpacity>
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
