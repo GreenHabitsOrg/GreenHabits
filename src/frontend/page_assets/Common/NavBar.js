@@ -1,17 +1,19 @@
 import React from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 
 export default function NavBar({ scrollY }) {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
 
   const state = navigation.getState?.() || {};
   const currentRouteName = state.routes && typeof state.index === 'number' ? state.routes[state.index]?.name : null;
   const isActive = (name) => currentRouteName === name;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
       <View style={styles.row}>
         <TouchableOpacity
           style={styles.icon}
@@ -82,11 +84,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 70,
     backgroundColor: '#E6F0EA',
     borderTopWidth: 1,
     borderTopColor: '#E0E0E0',
-    justifyContent: 'center',
+    paddingTop: 10,
     paddingHorizontal: 20,
     zIndex: 100,
   },
@@ -94,6 +95,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
+    paddingVertical: 10,
   },
   icon: {
     flex: 1,
