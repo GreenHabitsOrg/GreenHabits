@@ -33,23 +33,6 @@ export default function Friends() {
       
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
 
-        {/* Modern Header */}
-        <View style={styles.headerContainer}>
-          <View>
-            <Text style={styles.headerTitle}>Your Friends</Text>
-            <Text style={styles.headerTitleAccent}>Community</Text>
-          </View>
-          
-          <View style={styles.friendCountBadge}>
-            <Text style={styles.friendCountValue}>{friends.length}</Text>
-            <Text style={styles.friendCountLabel}>Friends</Text>
-          </View>
-        </View>
-
-        <Text style={styles.subHeader}>
-          Connect with eco-warriors and track your progress together!
-        </Text>
-
         <Animated.ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingBottom: 100 }]}
           showsVerticalScrollIndicator={false}
@@ -59,6 +42,23 @@ export default function Friends() {
           )}
           scrollEventThrottle={16}
         >
+          {/* Modern Header */}
+          <View style={styles.headerContainer}>
+            <View>
+              <Text style={styles.headerTitle}>Your Friends</Text>
+              <Text style={styles.headerTitleAccent}>Community</Text>
+            </View>
+            
+            <View style={styles.friendCountBadge}>
+              <Text style={styles.friendCountValue}>{friends.length}</Text>
+              <Text style={styles.friendCountLabel}>Friends</Text>
+            </View>
+          </View>
+
+          <Text style={styles.subHeader}>
+            Connect with eco-warriors and track your progress together!
+          </Text>
+
           <FriendsLeaderboard friends={friends} />
           <FriendsList friends={friends} onAcceptFriend={handleAcceptFriend} />
         </Animated.ScrollView>
