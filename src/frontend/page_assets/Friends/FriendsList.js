@@ -6,13 +6,22 @@ import FriendItem from './FriendItem';
 import FriendsListHeader from './FriendsListHeader';
 import { colors } from './colors';
 
-const FriendsList = ({ friends, onAcceptFriend }) => {
+const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => {
   const [isAddFriendModalVisible, setIsAddFriendModalVisible] = useState(false);
   const [isPendingRequestsModalVisible, setIsPendingRequestsModalVisible] = useState(false);
-  const [sentRequests, setSentRequests] = useState([]);
 
-  const handleAddFriend = (username) => {
-    setSentRequests([...sentRequests, username]);
+  const handleAddFriend = () => {
+    // Reîncarcă după ce adaugi (opțional, pentru a actualiza badge-ul de requests)
+    if (onRefresh) {
+      onRefresh();
+    }
+  };
+
+  const handleAcceptFriend = async () => {
+    // Reîncarcă lista după accept
+    if (onAcceptFriend) {
+      await onAcceptFriend();
+    }
   };
 
   return (
@@ -35,13 +44,16 @@ const FriendsList = ({ friends, onAcceptFriend }) => {
               <Text style={styles.emptySubtext}>Add friends to start your eco journey together!</Text>
             </View>
           ) : (
-            friends.map((friend, index) => (
+            friends.map((friend) => (
               <FriendItem
-                key={index}
+                key={friend.id}
+                friendId={friend.id}
                 username={friend.username}
-                tasks={friend.tasks}
-                co2={friend.co2}
-                streak={friend.streak}
+                photoURL={friend.photoURL}
+                tasks={friend.stats?.completedHabits || 0}
+                co2={`${friend.stats?.carbonSaved || 0}kg`}
+                streak={friend.stats?.currentStreak || 0}
+                onRemove={onRemoveFriend}
               />
             ))
           )}
@@ -57,8 +69,7 @@ const FriendsList = ({ friends, onAcceptFriend }) => {
       <PendingRequestsModal
         visible={isPendingRequestsModalVisible}
         onClose={() => setIsPendingRequestsModalVisible(false)}
-        sentRequests={sentRequests}
-        onAcceptFriend={onAcceptFriend}
+        onAcceptFriend={handleAcceptFriend}
       />
     </View>
   );
