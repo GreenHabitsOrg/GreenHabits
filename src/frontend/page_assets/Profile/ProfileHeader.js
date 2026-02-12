@@ -1,6 +1,5 @@
 import React from "react";
 import { View, Text, Image, StyleSheet } from "react-native";
-import { LinearGradient } from 'expo-linear-gradient';
 
 const ProfileHeader = ({ profile }) => {
   console.log("[ProfileHeader] profile data:", {
@@ -11,36 +10,32 @@ const ProfileHeader = ({ profile }) => {
   });
 
   return (
-    <View style={styles.wrapper}>
-      <LinearGradient
-        colors={['#1f5c3b', '#2d7a52']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.container}
-      >
-        <View style={styles.avatarContainer}>
-          <Image
-            source={{
-              uri:
-                profile.photoURL ||
-                "https://ui-avatars.com/api/?name=" + encodeURIComponent(profile.displayName || "User") + "&background=1f5c3b&color=fff&size=400",
-            }}
-            style={styles.avatar}
-          />
-        </View>
+    <View style={styles.container}>
+      <View style={styles.avatarContainer}>
+        <Image
+          source={{
+            uri:
+              profile.photoURL ||
+              "https://ui-avatars.com/api/?name=" + encodeURIComponent(profile.displayName || "User") + "&background=255938&color=fff&size=400",
+          }}
+          style={styles.avatar}
+        />
+        <View style={styles.onlineBadge} />
+      </View>
 
-        <View style={styles.infoContainer}>
-          <Text style={styles.name}>
-            {profile.displayName || "User"}
-          </Text>
-          <Text style={styles.email}>
-            {profile.email || ""}
-          </Text>
-          <Text style={styles.bio}>
-            {profile.bio || "No bio yet - add one to tell others about yourself!"}
+      <View style={styles.infoContainer}>
+        <Text style={styles.name}>
+          {profile.displayName || "User"}
+        </Text>
+        <Text style={styles.email}>
+          {profile.email || ""}
+        </Text>
+        <View style={styles.bioContainer}>
+          <Text style={styles.bio} numberOfLines={3}>
+            {profile.bio || "Add a bio to tell others about yourself..."}
           </Text>
         </View>
-      </LinearGradient>
+      </View>
     </View>
   );
 };
@@ -48,39 +43,32 @@ const ProfileHeader = ({ profile }) => {
 export default ProfileHeader;
 
 const styles = StyleSheet.create({
-  wrapper: {
-    marginBottom: 32,
-    marginTop: -20,
-    marginHorizontal: -20,
-  },
   container: {
     flexDirection: "row",
     alignItems: "center",
-    paddingTop: 60,
-    paddingBottom: 32,
-    paddingHorizontal: 24,
-    paddingLeft: 16,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 6,
+    backgroundColor: "transparent",
+    paddingBottom: 0,
   },
   avatarContainer: {
-    marginRight: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 4,
+    marginRight: 16,
+    position: "relative",
   },
   avatar: {
-    width: 110,
-    height: 110,
-    borderRadius: 55,
-    borderWidth: 4,
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    borderWidth: 3,
+    borderColor: "#255938",
+  },
+  onlineBadge: {
+    position: "absolute",
+    bottom: 2,
+    right: 2,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "#4ade80",
+    borderWidth: 3,
     borderColor: "#fff",
   },
   infoContainer: {
@@ -88,21 +76,30 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   name: {
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: "800",
-    color: "#fff",
-    marginBottom: 6,
-    letterSpacing: 0.5,
+    color: "#255938",
+    marginBottom: 4,
+    letterSpacing: 0.3,
   },
   email: {
-    fontSize: 14,
-    color: "rgba(255, 255, 255, 0.85)",
-    marginBottom: 8,
+    fontSize: 13,
+    color: "#B39283",
+    marginBottom: 4,
+    fontWeight: "500",
+  },
+  bioContainer: {
+    backgroundColor: "transparent",
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    paddingTop: 4,
+    marginTop: 0,
   },
   bio: {
-    fontSize: 13,
-    color: "rgba(255, 255, 255, 0.75)",
-    fontStyle: "italic",
-    lineHeight: 18,
+    fontSize: 14,
+    color: "#666",
+    lineHeight: 20,
+    fontWeight: "400",
+    letterSpacing: 0.2,
   },
 });

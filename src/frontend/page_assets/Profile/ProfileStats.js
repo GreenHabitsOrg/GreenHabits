@@ -1,14 +1,12 @@
 import { View, Text, StyleSheet } from "react-native";
 import { LinearGradient } from 'expo-linear-gradient';
 
-const Stat = ({ value, label }) => (
+const Stat = ({ icon, value, label, color }) => (
   <View style={styles.stat}>
-    <LinearGradient
-      colors={['#c6e2d3', '#d6e3d6']}
-      style={styles.circle}
-    >
-      <Text style={styles.value}>{value}</Text>
-    </LinearGradient>
+    <View style={[styles.iconContainer, { backgroundColor: color + '15' }]}>
+      <Text style={styles.icon}>{icon}</Text>
+    </View>
+    <Text style={styles.value}>{value}</Text>
     <Text style={styles.label}>{label}</Text>
   </View>
 );
@@ -17,23 +15,34 @@ const ProfileStats = ({ profile }) => {
   const stats = profile.stats || {};
   
   return (
-    <View style={styles.container}>
-      <Stat
-        value={stats.completedHabits || 0}
-        label="Habits Completed"
-      />
-      <Stat
-        value={stats.currentStreak || 0}
-        label="Day Streak"
-      />
-      <Stat
-        value={profile.totalRewardsRedeemed || 0}
-        label="Redeemed Rewards"
-      />
-      <Stat
-        value={stats.carbonSaved || 0}
-        label="CO₂ Saved (kg)"
-      />
+    <View>
+      <Text style={styles.sectionTitle}>🌍 Your Impact</Text>
+      <View style={styles.container}>
+        <Stat
+          icon="✓"
+          value={stats.completedHabits || 0}
+          label="Habits"
+          color="#1f5c3b"
+        />
+        <Stat
+          icon="🔥"
+          value={stats.currentStreak || 0}
+          label="Day Streak"
+          color="#ff6b35"
+        />
+        <Stat
+          icon="🎁"
+          value={profile.totalRewardsRedeemed || 0}
+          label="Rewards"
+          color="#B39283"
+        />
+        <Stat
+          icon="🌱"
+          value={stats.carbonSaved || 0}
+          label="CO₂ Saved"
+          color="#2d7a52"
+        />
+      </View>
     </View>
   );
 };
@@ -41,48 +50,52 @@ const ProfileStats = ({ profile }) => {
 export default ProfileStats;
 
 const styles = StyleSheet.create({
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#1f5c3b",
+    marginBottom: 16,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
   container: {
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    paddingVertical: 20,
-    paddingHorizontal: 8,
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    gap: 8,
+    marginTop: 4,
   },
   stat: {
     flex: 1,
     alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.4)",
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(31, 92, 59, 0.1)",
   },
-  circle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+  iconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
-    shadowColor: "#1f5c3b",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 2,
+    marginBottom: 12,
+  },
+  icon: {
+    fontSize: 24,
   },
   value: {
     fontSize: 20,
     fontWeight: "800",
     color: "#1f5c3b",
-    letterSpacing: 0.3,
+    marginBottom: 4,
   },
   label: {
     fontSize: 10,
-    color: "#555",
+    color: "#666",
     textAlign: "center",
     fontWeight: "600",
-    paddingHorizontal: 4,
+    lineHeight: 13,
   },
 });
