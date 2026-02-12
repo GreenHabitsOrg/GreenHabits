@@ -50,28 +50,28 @@ const Profile = () => {
 			<View style={styles.backgroundBlobBottom} />
 			
 			<SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
-				{/* Header Section */}
-				<View style={styles.headerContainer}>
-					<View>
-						<Text style={styles.headerTitle}>Your</Text>
-						<Text style={styles.headerTitleAccent}>Profile</Text>
-					</View>
-					
-					{/* Points Badge */}
-					<View style={styles.pointsBadge}>
-						<Text style={styles.pointsValue}>{profile.stats?.availablePoints || 0}</Text>
-						<Text style={styles.pointsLabel}>PTS</Text>
-					</View>
-				</View>
-				
-				<Text style={styles.subHeader}>
-					Manage your account and view your progress
-				</Text>
-				
 				<ScrollView 
 					showsVerticalScrollIndicator={false}
 					contentContainerStyle={styles.scrollContent}
 				>
+					{/* Header Section */}
+					<View style={styles.headerContainer}>
+						<View>
+							<Text style={styles.headerTitle}>Your</Text>
+							<Text style={styles.headerTitleAccent}>Profile</Text>
+						</View>
+						
+						{/* Points Badge */}
+						<View style={styles.pointsBadge}>
+							<Text style={styles.pointsValue}>{profile.stats?.availablePoints || 0}</Text>
+							<Text style={styles.pointsLabel}>PTS</Text>
+						</View>
+					</View>
+					
+					<Text style={styles.subHeader}>
+						Manage your account and view your progress
+					</Text>
+
 					{/* User Info & Points Combined */}
 					<View style={styles.transparentCard}>
 						<ProfileHeader profile={profile} />
