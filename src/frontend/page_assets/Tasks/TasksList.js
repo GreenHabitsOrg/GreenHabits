@@ -54,10 +54,12 @@ export default function TasksList() {
       {tasks.map((task) => (
         <TaskCard
           key={task.id}
+          taskId={task.id}
           category={task.category}
           title={task.title}
           description={task.description}
           points={task.points}
+          co2={task.co2}
           emoji={task.emoji}
         />
       ))}

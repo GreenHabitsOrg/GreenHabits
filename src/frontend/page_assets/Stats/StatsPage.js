@@ -1,38 +1,54 @@
-import React, { useState, useEffect } from 'react';
-import { ScrollView, View, Text, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import StatsCalendar from './StatsCalendar';
 import StatsActions from './StatsActions';
 import StatsSummary from './StatsSummary';
 import NavBar from '../../page_assets/Common/NavBar'; 
+import { useStats } from './Hooks';
 
 const StatsPage = () => {
   const [selectedDate, setSelectedDate] = useState(null);
-  const [displayData, setDisplayData] = useState({
-    actions: [],
-    total: '0.00'
-  });
+  const { loading, actions, total, markedDates, error } = useStats(selectedDate);
 
-  const monthlyActions = [
-    { label: 'Using public transport', times: 4, co2: '6.00 kg CO₂' },
-    { label: 'Composting food waste', times: 7, co2: '4.20 kg CO₂' },
-    { label: 'Recycling plastic', times: 2, co2: '1.60 kg CO₂' },
-    { label: 'Donating clothes', times: 4, co2: '12.00 kg CO₂' },
-  ];
-  const monthlyTotal = '34.63';
+  // Loading state
+  if (loading) {
+    return (
+      <>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#255938" />
+          <Text style={styles.loadingText}>Loading statistics...</Text>
+        </View>
+        <NavBar />
+      </>
+    );
+  }
 
-  const dailyActions = [
-    { label: 'Walked to work', times: 1, co2: '0.50 kg CO₂' },
-    { label: 'Recycled glass', times: 3, co2: '1.20 kg CO₂' },
-  ];
-  const dailyTotal = '1.70';
+  // Error state
+  if (error) {
+    return (
+      <>
+        <ScrollView contentContainerStyle={[styles.container, { paddingBottom: 110 }]}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.header}>Your Stats</Text>
+          </View>
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>{error}</Text>
+            <Text style={styles.errorSubtext}>Please try again later</Text>
+          </View>
+        </ScrollView>
+        <NavBar />
+      </>
+    );
+  }
 
-  useEffect(() => {
-    if (selectedDate) {
-      setDisplayData({ actions: dailyActions, total: dailyTotal });
+  const handleDateSelect = (date) => {
+    // Toggle: dacă selectezi aceeași zi, revii la monthly
+    if (selectedDate && selectedDate.toDateString() === date.toDateString()) {
+      setSelectedDate(null);
     } else {
-      setDisplayData({ actions: monthlyActions, total: monthlyTotal });
+      setSelectedDate(date);
     }
-  }, [selectedDate]);
+  };
 
   return (
     <>
@@ -47,25 +63,37 @@ const StatsPage = () => {
             initialMonth={new Date().getMonth()}
             initialYear={new Date().getFullYear()}
             selectedDate={selectedDate}
-            onSelect={(d) => setSelectedDate(d)}
-            markedDates={{ '2025-09-15': true, '2025-09-16': true }} 
+            onSelect={handleDateSelect}
+            markedDates={markedDates}
           />
           {selectedDate ? (
-            <Text style={styles.selectedLabel}>Stats for: {selectedDate.toDateString()}</Text>
+            <Text style={styles.selectedLabel}>📅 Stats for: {selectedDate.toDateString()}</Text>
           ) : (
-            <Text style={styles.selectedLabel}>Monthly Overview</Text>
+            <Text style={styles.selectedLabel}>📊 Monthly Overview</Text>
           )}
         </View>
 
         
         <View style={styles.bigCardContainer}>
-          
-            {/* Cardul mic 1: Lista */}
-            <StatsActions actions={displayData.actions} />
-            
-            {/* Cardul mic 2: Totalul */}
-            <StatsSummary total={displayData.total} />
-
+          {actions.length > 0 ? (
+            <>
+              {/* Cardul mic 1: Lista */}
+              <StatsActions actions={actions} />
+              
+              {/* Cardul mic 2: Totalul */}
+              <StatsSummary total={total} />
+            </>
+          ) : (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyText}>🌱</Text>
+              <Text style={styles.emptyTitle}>No activities yet</Text>
+              <Text style={styles.emptySubtext}>
+                {selectedDate 
+                  ? 'No tasks completed on this day' 
+                  : 'Complete tasks to see your stats here!'}
+              </Text>
+            </View>
+          )}
         </View>
 
       </ScrollView>
@@ -77,6 +105,44 @@ const StatsPage = () => {
 
 const styles = StyleSheet.create({
   container: { paddingVertical: 20, backgroundColor: '#F5EFE6' },
+  
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F5EFE6',
+    paddingVertical: 100,
+  },
+  
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#255938',
+    fontWeight: '600',
+  },
+  
+  errorContainer: {
+    backgroundColor: '#E9F0E8',
+    marginHorizontal: 16,
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  
+  errorText: {
+    fontSize: 16,
+    color: '#D32F2F',
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  
+  errorSubtext: {
+    fontSize: 14,
+    color: '#6B8F76',
+    textAlign: 'center',
+  },
   
   cardHeader: {
     backgroundColor: '#E9F0E8',
@@ -106,6 +172,27 @@ const styles = StyleSheet.create({
 
   header: { fontSize: 36, fontWeight: '800', color: '#B39283', marginBottom: 6, textAlign: 'center' },
   selectedLabel: { color: '#6B8F76', textAlign: 'center', marginTop: 8, marginBottom: 6, fontWeight: '600' },
+  
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  emptyText: {
+    fontSize: 64,
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#255938',
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#6B8F76',
+    textAlign: 'center',
+    paddingHorizontal: 32,
+  },
 });
 
 export default StatsPage;
