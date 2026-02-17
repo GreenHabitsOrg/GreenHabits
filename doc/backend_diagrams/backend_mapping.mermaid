@@ -1,0 +1,107 @@
+graph TD
+    %% Styling
+    classDef page fill:#f9f,stroke:#333,stroke-width:2px;
+    classDef component fill:#ff9,stroke:#333,stroke-width:2px;
+    classDef service fill:#9cf,stroke:#333,stroke-width:2px;
+    classDef db fill:#f96,stroke:#333,stroke-width:2px;
+
+    subgraph Frontend [Frontend Application]
+        direction TB
+        
+        %% Pages
+        AuthPage[Page: Auth]:::page
+        FriendsPage[Page: Friends]:::page
+        HomePage[Page: Home]:::page
+        ProfilePage[Page: Profile]:::page
+        RedeemPage[Page: Redeem]:::page
+        StatsPage[Page: Stats]:::page
+        TasksPage[Page: Tasks]:::page
+        
+        %% Components/Hooks
+        AuthHooks[Auth/Hooks.js]:::component
+        PendingRequests[Friends/PendingRequestsModal]:::component
+        AddFriend[Friends/AddFriendModal]:::component
+        EcoThought[Home/EcoThought]:::component
+        RewardsData[Redeem/RewardsData]:::component
+        TasksList[Tasks/TasksList]:::component
+        TaskCard[Tasks/TaskCard]:::component
+        StatsHooks[Stats/Hooks.js]:::component
+        ProfileHooks[Profile/Hooks.js]:::component
+        
+        %% Page to Component Links
+        AuthPage --> AuthHooks
+        FriendsPage --> PendingRequests
+        FriendsPage --> AddFriend
+        HomePage --> EcoThought
+        RedeemPage --> RewardsData
+        TasksPage --> TasksList
+        TasksPage --> TaskCard
+        StatsPage --> StatsHooks
+        ProfilePage --> ProfileHooks
+    end
+
+    subgraph Backend [Backend Services & Database]
+        direction TB
+        
+        %% Services
+        subgraph Services [API Services Layer]
+            AuthService[Auth/authService.js]:::service
+            FriendReqService[Friends/friendRequestService.js]:::service
+            FriendService[Friends/friendService.js]:::service
+            QuotesService[Quotes/quotesService.js]:::service
+            RewardsService[Redeem/GetRewards.js]:::service
+            StatsService[Stats/statsService.js]:::service
+            TasksService[Tasks/GetTasks.js]:::service
+            UserService[User/userService.js]:::service
+        end
+        
+        %% Database
+        subgraph Database [Firebase / Firestore]
+            FirebaseAuth[(Firebase Auth)]:::db
+            DB_Users[(Firestore: users)]:::db
+            DB_Tasks[(Firestore: tasks)]:::db
+            DB_Rewards[(Firestore: rewards)]:::db
+            DB_Quotes[(Firestore: ecoFriendlyQuotes)]:::db
+            DB_Cats[(Firestore: categoryLabelsRewards)]:::db
+            
+            %% Subcollections
+            DB_Sub_Friends[[Sub: friends]]:::db
+            DB_Sub_Requests[[Sub: friendRequests]]:::db
+            DB_Sub_Completions[[Sub: taskCompletions]]:::db
+            
+            DB_Users -.-> DB_Sub_Friends
+            DB_Users -.-> DB_Sub_Requests
+            DB_Users -.-> DB_Sub_Completions
+        end
+    end
+
+    %% Wiring Frontend to Services
+    AuthHooks -->|Login/Register| AuthService
+    PendingRequests -->|Accept/Decline| FriendReqService
+    AddFriend -->|Send Request| FriendReqService
+    FriendsPage -->|Get List| FriendService
+    EcoThought -->|Get Daily Quote| QuotesService
+    RewardsData -->|Fetch Items| RewardsService
+    TasksList -->|Get Daily Tasks| TasksService
+    TaskCard -->|Update Points| UserService
+    StatsHooks -->|Get Charts Data| StatsService
+    ProfileHooks -->|Get/Update Profile| UserService
+
+    %% Wiring Services to Database
+    AuthService -->|Create/Auth| FirebaseAuth
+    AuthService -->|Create Profile| DB_Users
+    
+    FriendReqService -->|Transaction| DB_Sub_Requests
+    FriendService -->|Read| DB_Sub_Friends
+    
+    QuotesService -->|Read| DB_Quotes
+    
+    RewardsService -->|Read| DB_Rewards
+    RewardsService -->|Read| DB_Cats
+    
+    TasksService -->|Read All| DB_Tasks
+    
+    StatsService -->|Log Completion| DB_Sub_Completions
+    StatsService -->|Read Task Data| DB_Tasks
+    
+    UserService -->|CRUD Profile| DB_Users
