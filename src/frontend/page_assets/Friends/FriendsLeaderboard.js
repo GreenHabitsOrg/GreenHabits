@@ -28,33 +28,66 @@ const FriendsLeaderboard = ({ friends }) => {
     }
   };
 
-  const calculateRank = (myStats) => {
-    // Creează un array cu toți userii (prieteni + eu)
-    const allUsers = [
-      ...friends.map(f => ({
-        id: f.id,
-        username: f.username,
-        points: f.stats?.totalPoints || 0
-      })),
-      {
-        id: auth.currentUser?.uid,
-        username: 'You',
-        points: myStats?.totalPoints || 0
-      }
-    ];
+  const getAllUsersWithPoints = (friendsList, currentUserStats) => {
+  // TODO: Creează array-ul allUsers similar cu cel din calculateRank
+  // Trebuie să returnezi un array cu TOȚI userii (prieteni + current user)
+  // Fiecare user trebuie să aibă: id, username, points, stats (obiectul complet)
+  
+  const allUsers = [
+    ...friendsList.map(f => ({
+      id: f.id,
+      username: f.username,
+      points: f.stats?.totalPoints || 0,
+      stats: f.stats || {}
+    })),{
+      id:auth.currentUser?.uid,
+      username: 'You',
+      points: currentUserStats?.totalPoints || 0,
+      stats: currentUserStats || {}
+    }
+    
+  ];
+  
+  return allUsers;
+};
 
-    // Sortează după puncte
+  const calculateRank = (myStats) => {
+    // Folosește funcția centralizată pentru a obține toți userii
+    const allUsers = getAllUsersWithPoints(friends, myStats);
+
+    // Sortează după puncte (descending)
     const sorted = allUsers.sort((a, b) => b.points - a.points);
 
-    // Găsește poziția mea
+    // Găsește poziția current user
     const myPosition = sorted.findIndex(u => u.id === auth.currentUser?.uid);
     setUserRank(myPosition + 1); // +1 pentru că index începe de la 0
   };
 
-  // Sortează prietenii după totalPoints (descending) și ia top 3
-  const topFriends = [...friends]
-    .sort((a, b) => (b.stats?.totalPoints || 0) - (a.stats?.totalPoints || 0))
-    .slice(0, 3);
+  // Obține top 3 useri (include prieteni + current user)
+  const getTopUsers = () => {
+    if (!currentUserStats) {
+      // Dacă nu avem stats pentru current user, arată doar prietenii
+      return [...friends]
+        .sort((a, b) => (b.stats?.totalPoints || 0) - (a.stats?.totalPoints || 0))
+        .slice(0, 3);
+    }
+  
+    // Combină toți userii și sortează
+    const allUsers = getAllUsersWithPoints(friends, currentUserStats);
+    const sorted = allUsers.sort((a, b) => b.points - a.points);
+    
+    // Returnează top 3
+    return sorted.slice(0, 3);
+  };
+
+  const topUsers = getTopUsers();
+
+  const podiumUsers = topUsers.length >=2 ? [
+    {... topUsers[1], originalRank : 1},
+    {... topUsers[0], originalRank : 0},
+    topUsers[2] ? {... topUsers[2], originalRank : 2} : null
+  ].filter(Boolean)
+  : topUsers.map((user, index)=> ({...user, originalRank: index}));
 
   const getMedalEmoji = (index) => {
     if (index === 0) return '🥇';
@@ -75,34 +108,49 @@ const FriendsLeaderboard = ({ friends }) => {
       <Text style={styles.title}>Top Eco-Warriors</Text>
       <Text style={styles.subtitle}>Ranked by total points</Text>
       
-      {topFriends.length > 0 ? (
+      {topUsers.length > 0 ? (
         <>
           <View style={styles.podiumContainer}>
-            {topFriends.map((friend, index) => (
-              <View key={friend.id} style={styles.podiumItem}>
-                <LinearGradient
-                  colors={
-                    index === 0 
-                      ? ['#FFD700', '#FFA500'] 
-                      : index === 1 
-                      ? ['#C0C0C0', '#A9A9A9'] 
-                      : ['#CD7F32', '#8B4513']
-                  }
-                  style={styles.podiumCard}
+            {podiumUsers.map((user, index) => {
+              // Verifică dacă user-ul este current user
+              const isCurrentUser = user.id === auth.currentUser?.uid;
+              const rank = user.originalRank; // Rank-ul real pentru culori și medalii
+              
+              // Înălțimi diferite pentru efect olimpic (1st cel mai înalt)
+              const podiumHeight = rank === 0 ? 180 : rank === 1 ? 150 : 130;
+              
+              return (
+                <View 
+                  key={user.id} 
+                  style={[
+                    styles.podiumItem,
+                    { marginTop: rank === 0 ? 0 : rank === 1 ? 30 : 50 } // 1st mai sus
+                  ]}
                 >
-                  <Text style={styles.podiumMedal}>{getMedalEmoji(index)}</Text>
-                  <Text style={styles.podiumName} numberOfLines={1}>
-                    {friend.username}
-                  </Text>
-                  <Text style={styles.podiumTasks}>
-                    {friend.stats?.completedHabits || 0} tasks
-                  </Text>
-                  <Text style={styles.podiumPoints}>
-                    {friend.stats?.totalPoints || 0} pts
-                  </Text>
-                </LinearGradient>
-              </View>
-            ))}
+                  <LinearGradient
+                    colors={
+                      rank === 0 
+                        ? ['#FFD700', '#FFA500'] 
+                        : rank === 1 
+                        ? ['#C0C0C0', '#A9A9A9'] 
+                        : ['#CD7F32', '#8B4513']
+                    }
+                    style={[styles.podiumCard, { minHeight: podiumHeight }]}
+                  >
+                    <Text style={styles.podiumMedal}>{getMedalEmoji(rank)}</Text>
+                    <Text style={styles.podiumName} numberOfLines={1}>
+                      {isCurrentUser ? '👤 You' : user.username}
+                    </Text>
+                    <Text style={styles.podiumTasks}>
+                      {user.stats?.completedHabits || 0} tasks
+                    </Text>
+                    <Text style={styles.podiumPoints}>
+                      {user.stats?.totalPoints || user.points || 0} pts
+                    </Text>
+                  </LinearGradient>
+                </View>
+              );
+            })}
           </View>
 
           {userRank && (
@@ -162,7 +210,9 @@ const styles = StyleSheet.create({
   podiumContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-end', // Aliniază la bază pentru efect podium
     marginBottom: 20,
+    paddingHorizontal: 8,
   },
   podiumItem: {
     flex: 1,
