@@ -11,10 +11,6 @@ import EcoStats from '../page_assets/Home/EcoStats';
 import EcoThought from '../page_assets/Home/EcoThought';
 import NavBar from '../page_assets/Common/NavBar';
 
-import headerImg from '../page_assets/Home/assets/logo.png';
-import heroBanner from '../page_assets/Home/assets/green_leafs.png';
-import ecoThoughtImg from '../page_assets/Home/assets/red_leafs.png';
-
 export default function Home() {
   const scrollY = new Animated.Value(0);
 
@@ -27,7 +23,7 @@ export default function Home() {
         <SafeAreaView edges={['top']}>
           <View style={styles.headerContent}>
             <View style={styles.logoSection}>
-              <Image source={headerImg} style={styles.logo} resizeMode="contain" />
+              <Image source={require('../page_assets/Home/assets/logo.png')} style={styles.logo} resizeMode="contain" />
             </View>
             
             <View style={styles.textSection}>
@@ -60,9 +56,9 @@ export default function Home() {
         scrollEventThrottle={16}
         style={styles.scrollView}
       >
-          <HeroSection bannerSource={heroBanner} />
+          <HeroSection bannerSource={require('../page_assets/Home/assets/green_leafs.png')} />
           <EcoStats />
-          <EcoThought containerImage={ecoThoughtImg} />
+          <EcoThought containerImage={require('../page_assets/Home/assets/red_leafs.png')} />
           <RecyclingMap />
           <Leaderboard />
       </Animated.ScrollView>
