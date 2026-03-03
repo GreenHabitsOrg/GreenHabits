@@ -2,6 +2,9 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 
 const StatsSummary = ({ total = '0.00', selectedDate = null, viewMode = 'monthly', totalTasks = 0, currentStreak = 0, longestStreak = 0 }) => {
+  const totalValue = parseFloat(total);
+  const showEncouragement = viewMode === 'daily' && totalValue > 0 && totalValue < 1;
+
   return (
     <View style={styles.container}>
       <View style={styles.mainCard}>
@@ -55,6 +58,12 @@ const StatsSummary = ({ total = '0.00', selectedDate = null, viewMode = 'monthly
               ? '💚 Your complete eco journey'
               : '💚 Every action makes a difference'}
           </Text>
+
+          {showEncouragement && (
+            <Text style={styles.encouragement}>
+              🌱 Great start! Keep completing tasks to save more CO₂ today!
+            </Text>
+          )}
         </View>
       </View>
     </View>
@@ -166,6 +175,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 22,
     fontWeight: '500',
+  },
+  encouragement: {
+    fontSize: 13,
+    color: '#255938',
+    textAlign: 'center',
+    lineHeight: 20,
+    fontWeight: '600',
+    marginTop: 10,
+    backgroundColor: 'rgba(197, 217, 208, 0.4)',
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
   },
 });
 
