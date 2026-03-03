@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FriendsLeaderboard from '../page_assets/Friends/FriendsLeaderboard';
 import FriendsList from '../page_assets/Friends/FriendsList';
-import NavBar from '../page_assets/Common/NavBar';
 import { friendsService } from '../../api/Friends/friendService';
 
 export default function Friends() {
@@ -100,8 +99,6 @@ export default function Friends() {
             onRefresh={loadFriends}
           />
         </Animated.ScrollView>
-
-        <NavBar scrollY={scrollY} />
       </SafeAreaView>
     </View>
   );

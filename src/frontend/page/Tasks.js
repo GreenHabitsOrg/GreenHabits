@@ -6,7 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import TasksHeader from '../page_assets/Tasks/TasksHeader';
 import TasksList from '../page_assets/Tasks/TasksList';
 import RedeemButton from '../page_assets/Tasks/RedeemButton';
-import NavBar from '../page_assets/Common/NavBar';
 
 export default function Tasks() {
   const scrollY = new Animated.Value(0);
@@ -39,8 +38,6 @@ export default function Tasks() {
           <TasksList onTaskCompleted={handleTaskCompleted} />
           <View style={{ height: 80 }} />
         </Animated.ScrollView>
-
-        <NavBar scrollY={scrollY} />
       </SafeAreaView>
     </View>
   );

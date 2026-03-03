@@ -6,14 +6,9 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuthContext } from './src/context/AuthContext';
 
-
-import Home from "./src/frontend/page/Home"; 
-import Redeem from "./src/frontend/page/Redeem";
+import MainScreen from "./src/frontend/page/MainScreen";
 import Auth from "./src/frontend/page/Auth";
-import Profile from "./src/frontend/page/Profile";
-import Friends from "./src/frontend/page/Friends";
-import Stats from "./src/frontend/page/Stats";
-import Tasks from "./src/frontend/page/Tasks";
+import Redeem from "./src/frontend/page/Redeem";
 
 const Stack = createNativeStackNavigator();
 
@@ -29,12 +24,10 @@ function RootNavigator(){
         {user ? (
           // --- ZONA PROTEJATĂ (Utilizator Logat) ---
           <>
-            <Stack.Screen name="Home" component={Home} />
-            <Stack.Screen name="Stats" component={Stats} />
-            <Stack.Screen name="Friends" component={Friends} />
+            {/* Single main screen with swipeable navigation */}
+            <Stack.Screen name="Main" component={MainScreen} />
+            {/* Redeem is a separate screen accessed from Tasks */}
             <Stack.Screen name="Redeem" component={Redeem} />
-            <Stack.Screen name="Profile" component={Profile} />
-            <Stack.Screen name="Tasks" component={Tasks} />
           </>
         ) : (
           // --- ZONA PUBLICĂ (Login/Register) ---

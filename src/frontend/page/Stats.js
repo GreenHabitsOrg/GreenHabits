@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import StatsCalendar from '../page_assets/Stats/StatsCalendar';
 import StatsActions from '../page_assets/Stats/StatsActions';
 import StatsSummary from '../page_assets/Stats/StatsSummary';
-import NavBar from '../page_assets/Common/NavBar'; 
 import { useStats } from '../page_assets/Stats/Hooks';
 
 export default function Stats() {
@@ -24,7 +23,6 @@ export default function Stats() {
           <ActivityIndicator size="large" color="#255938" />
           <Text style={styles.loadingText}>Loading statistics...</Text>
         </View>
-        <NavBar />
       </View>
     );
   }
@@ -47,7 +45,6 @@ export default function Stats() {
             <Text style={styles.errorText}>❌ {error}</Text>
             <Text style={styles.errorSubtext}>Please try again later</Text>
           </View>
-          <NavBar />
         </SafeAreaView>
       </View>
     );
@@ -158,8 +155,6 @@ export default function Stats() {
             </View>
           )}
         </ScrollView>
-        
-        <NavBar />
       </SafeAreaView>
     </View>
   );
