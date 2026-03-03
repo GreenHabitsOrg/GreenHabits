@@ -80,11 +80,9 @@ export const useStats = (selectedDate = null, viewMode = 'monthly') => {
     const grouped = groupActionsByTitle(completions);
     setActions(grouped);
     
-    // Get all completions for streak/task counting and total CO2 from user profile
-    const { userService } = await import('../../../api/User/userService');
-    const userProfile = await userService.getUserProfile(userId);
-    const totalCO2 = userProfile?.stats?.carbonSaved || 0;
-    setTotal(totalCO2.toFixed(2));
+    // Calculate CO2 saved only for this specific day
+    const dailyCO2 = completions.reduce((sum, c) => sum + (c.co2 || 0), 0);
+    setTotal(dailyCO2.toFixed(2));
     
     // Pentru vizualizarea zilnică, nu e nevoie de markedDates
     setMarkedDates({});
