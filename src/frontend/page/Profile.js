@@ -5,7 +5,6 @@ import PointsBanner from "../page_assets/Profile/PointsBanner";
 import ProfileStats from "../page_assets/Profile/ProfileStats";
 import ProfileSettings from "../page_assets/Profile/ProfileSettings";
 import { useProfile } from "../page_assets/Profile/Hooks";
-import NavBar from "../page_assets/Common/NavBar";
 
 const Profile = () => {
 	const { profile, loading, error, refreshProfile } = useProfile();
@@ -88,7 +87,6 @@ const Profile = () => {
 						<ProfileSettings profile={profile} onProfileUpdated={refreshProfile} />
 					</View>
 				</ScrollView>
-				<NavBar />
 			</SafeAreaView>
 		</View>
 	);

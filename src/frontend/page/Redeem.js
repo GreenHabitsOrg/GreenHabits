@@ -8,7 +8,6 @@ import {
   StatusBar, 
   Dimensions 
 } from "react-native";
-import NavBar from "../page_assets/Common/NavBar";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
@@ -238,8 +237,6 @@ export default function Redeem({ navigation }) {
             scrollEventThrottle={16}
           />
         )}
-        
-        <NavBar scrollY={scrollY} />
       </SafeAreaView>
     </View>
   );

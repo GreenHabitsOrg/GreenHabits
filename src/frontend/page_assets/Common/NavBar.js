@@ -4,75 +4,45 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 
-export default function NavBar({ scrollY }) {
-  const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
+const PAGES = [
+  { name: 'Home', icon: 'home-outline' },
+  { name: 'Friends', icon: 'people-outline' },
+  { name: 'Tasks', icon: 'checkmark-circle-outline', size: 24 },
+  { name: 'Stats', icon: 'stats-chart' },
+  { name: 'Profile', icon: 'person-outline' },
+];
 
-  const state = navigation.getState?.() || {};
-  const currentRouteName = state.routes && typeof state.index === 'number' ? state.routes[state.index]?.name : null;
-  const isActive = (name) => currentRouteName === name;
+export default function NavBar({ currentPage = 0, onNavigate }) {
+  const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
+
+  const handlePress = (index) => {
+    if (onNavigate) {
+      onNavigate(index);
+    }
+  };
 
   return (
     <View style={[styles.container, { paddingBottom: insets.bottom }]}>
       <View style={styles.row}>
-        <TouchableOpacity
-          style={styles.icon}
-          onPress={() => {
-            const names = navigation.getState()?.routeNames || [];
-            if (names.includes('Home')) navigation.navigate('Home');
-          }}
-        >
-          <View style={[styles.iconCircle, isActive('Home') && styles.iconCircleActive]}>
-            <Ionicons name="home-outline" size={22} color={isActive('Home') ? '#fff' : '#6B7A6B'} />
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.icon}
-          onPress={() => {
-            const names = navigation.getState()?.routeNames || [];
-            if (names.includes('Friends')) navigation.navigate('Friends');
-          }}
-        >
-          <View style={[styles.iconCircle, isActive('Friends') && styles.iconCircleActive]}>
-            <Ionicons name="people-outline" size={22} color={isActive('Friends') ? '#fff' : '#6B7A6B'} />
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.icon}
-          onPress={() => {
-            const names = navigation.getState()?.routeNames || [];
-            if (names.includes('Tasks')) navigation.navigate('Tasks');
-          }}
-        >
-          <View style={[styles.iconCircle, isActive('Tasks') && styles.iconCircleActive]}>
-            <Ionicons name="checkmark-circle-outline" size={24} color={isActive('Tasks') ? '#fff' : '#6B7A6B'} />
-          </View>
-        </TouchableOpacity>
-        
-        <TouchableOpacity
-          style={styles.icon}
-          onPress={() => {
-            const names = navigation.getState()?.routeNames || [];
-            if (names.includes('Stats')) navigation.navigate('Stats');
-          }}
-        >
-          <View style={[styles.iconCircle, isActive('Stats') && styles.iconCircleActive]}>
-            <Ionicons name="stats-chart" size={22} color={isActive('Stats') ? '#fff' : '#6B7A6B'} />
-          </View>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.icon}
-          onPress={() => {
-            const names = navigation.getState()?.routeNames || [];
-            if (names.includes('Profile')) navigation.navigate('Profile');
-          }}
-        >
-          <View style={[styles.iconCircle, isActive('Profile') && styles.iconCircleActive]}>
-            <Ionicons name="person-outline" size={22} color={isActive('Profile') ? '#fff' : '#6B7A6B'} />
-          </View>
-        </TouchableOpacity>
+        {PAGES.map((page, index) => {
+          const isActive = currentPage === index;
+          return (
+            <TouchableOpacity
+              key={page.name}
+              style={styles.icon}
+              onPress={() => handlePress(index)}
+            >
+              <View style={[styles.iconCircle, isActive && styles.iconCircleActive]}>
+                <Ionicons 
+                  name={page.icon} 
+                  size={page.size || 22} 
+                  color={isActive ? '#fff' : '#6B7A6B'} 
+                />
+              </View>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
@@ -102,13 +72,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
   },
   iconCircleActive: {
     backgroundColor: '#255938',
+    borderRadius: 24,
+    overflow: 'hidden',
   },
 });

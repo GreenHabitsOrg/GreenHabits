@@ -9,7 +9,6 @@ import RecyclingMap from '../page_assets/Home/RecyclingMap';
 import Leaderboard from '../page_assets/Home/Leaderboard';
 import EcoStats from '../page_assets/Home/EcoStats';
 import EcoThought from '../page_assets/Home/EcoThought';
-import NavBar from '../page_assets/Common/NavBar';
 
 export default function Home() {
   const scrollY = new Animated.Value(0);
@@ -62,8 +61,6 @@ export default function Home() {
           <RecyclingMap />
           <Leaderboard />
       </Animated.ScrollView>
-
-      <NavBar scrollY={scrollY} />
     </View>
   );
 }
@@ -107,7 +104,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   headerSubtitle: {
-    fontSize: 18,
+    fontSize: 15,
     fontWeight: '800',
     color: '#F5EFE6',
     lineHeight: 22,
