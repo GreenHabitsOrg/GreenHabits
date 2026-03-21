@@ -12,6 +12,11 @@ import {
 } from 'firebase/firestore';
 import { db, auth } from '../../firebase_config/firebase';
 
+function isB2CProfile(userData) {
+  const role = userData?.role || 'user';
+  return role === 'user';
+}
+
 export const friendRequestService = {
   
   // ═══════════════════════════════════════════════════════════
@@ -35,6 +40,10 @@ export const friendRequestService = {
       const recipientId = recipientDoc.id;
       const recipientData = recipientDoc.data();
 
+      if (!isB2CProfile(recipientData)) {
+        throw new Error('Only B2C users can receive friend requests');
+      }
+
       // Nu poți trimite request la tine însuți
       if (recipientId === currentUser.uid) {
         throw new Error('Cannot send friend request to yourself');
@@ -57,6 +66,10 @@ export const friendRequestService = {
       // 4. Preia datele curente ale userului
       const currentUserDoc = await getDoc(doc(db, 'users', currentUser.uid));
       const currentUserData = currentUserDoc.data();
+
+      if (!isB2CProfile(currentUserData)) {
+        throw new Error('This account cannot use mobile social features');
+      }
 
       // 5. Creează request în ambele locuri (ATOMIC cu runTransaction)
       await runTransaction(db, async (transaction) => {
@@ -118,6 +131,10 @@ export const friendRequestService = {
 
       const currentUserData = currentUserDoc.data();
       const senderData = senderDoc.data();
+
+      if (!isB2CProfile(currentUserData) || !isB2CProfile(senderData)) {
+        throw new Error('Only B2C users can connect as friends');
+      }
 
       // 3. Execută tranzacție atomică
       await runTransaction(db, async (transaction) => {

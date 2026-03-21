@@ -12,6 +12,11 @@ import {
 } from 'firebase/firestore';
 import { db, auth } from '../../firebase_config/firebase';
 
+function isB2CProfile(userData) {
+  const role = userData?.role || 'user';
+  return role === 'user';
+}
+
 export const friendsService = {
   
   // ═══════════════════════════════════════════════════════════
@@ -44,6 +49,9 @@ export const friendsService = {
         }
 
         const friendUserData = friendUserSnap.data();
+        if (!isB2CProfile(friendUserData)) {
+          return null;
+        }
 
         // Returnează datele combinate
         return {
@@ -92,6 +100,10 @@ export const friendsService = {
       // Presupunem că displayName e unic
       const userDoc = querySnapshot.docs[0];
       const userData = userDoc.data();
+
+      if (!isB2CProfile(userData)) {
+        return null;
+      }
 
       return {
         id: userDoc.id,
@@ -185,6 +197,10 @@ export const friendsService = {
       }
 
       const userData = userSnap.data();
+
+      if (!isB2CProfile(userData)) {
+        throw new Error('This profile is not available in mobile social features');
+      }
 
       return {
         id: friendId,

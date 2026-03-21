@@ -2,6 +2,31 @@ import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firest
 import { db, auth } from '../../firebase_config/firebase';
 import { updateProfile, updateEmail } from 'firebase/auth';
 
+const DEFAULT_ROLE = 'user';
+
+const DEFAULT_SOCIAL = {
+  friendsCount: 0,
+  followersCount: 0,
+  followingCount: 0,
+  isPublicProfile: true
+};
+
+const DEFAULT_SETTINGS = {
+  notificationsEnabled: true,
+  dailyReminder: true,
+  reminderTime: '09:00',
+  darkMode: false,
+  language: 'en',
+  shareDataForImpact: true
+};
+
+function normalizeRole(role) {
+  if (role === 'business' || role === 'employee' || role === 'user') {
+    return role;
+  }
+  return DEFAULT_ROLE;
+}
+
 export const userService = {
   // ═══════════════════════════════════════
   // 1. CREATE - Creare profil la signup
@@ -17,6 +42,8 @@ export const userService = {
         photoURL: userData.photoURL || null,
         phoneNumber: null,
         bio: null,
+        role: normalizeRole(userData.role),
+        businessId: userData.businessId || null,
         
         stats: {
           totalPoints: 0,
@@ -46,14 +73,7 @@ export const userService = {
         totalRewardsRedeemed: 0,
         totalPointsSpent: 0,
         
-        settings: {
-          notificationsEnabled: true,
-          dailyReminder: true,
-          reminderTime: '09:00',
-          darkMode: false,
-          language: 'en',
-          shareDataForImpact: true
-        },
+        settings: DEFAULT_SETTINGS,
         
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -61,12 +81,7 @@ export const userService = {
         isActive: true,
         isPremium: false,
         
-        social: {
-          friendsCount: 0,
-          followersCount: 0,
-          followingCount: 0,
-          isPublicProfile: true
-        }
+        social: DEFAULT_SOCIAL
       };
       
       await setDoc(userRef, newProfile);
@@ -86,7 +101,39 @@ export const userService = {
       const userSnap = await getDoc(userRef);
       
       if (userSnap.exists()) {
-        return { id: userSnap.id, ...userSnap.data() };
+        const data = userSnap.data();
+
+        const normalizedProfile = {
+          id: userSnap.id,
+          ...data,
+          role: normalizeRole(data.role),
+          businessId: data.businessId ?? null,
+          settings: data.settings || DEFAULT_SETTINGS,
+          social: data.social || DEFAULT_SOCIAL
+        };
+
+        const migration = {};
+        if (!data.role || data.role !== normalizedProfile.role) {
+          migration.role = normalizedProfile.role;
+        }
+        if (!('businessId' in data)) {
+          migration.businessId = normalizedProfile.businessId;
+        }
+        if (!data.settings) {
+          migration.settings = normalizedProfile.settings;
+        }
+        if (!data.social) {
+          migration.social = normalizedProfile.social;
+        }
+
+        if (Object.keys(migration).length > 0) {
+          await updateDoc(userRef, {
+            ...migration,
+            updatedAt: serverTimestamp()
+          });
+        }
+
+        return normalizedProfile;
       }
       return null;
     } catch (error) {

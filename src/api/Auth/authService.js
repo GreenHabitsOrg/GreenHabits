@@ -9,6 +9,13 @@ import { createUserWithEmailAndPassword,
 import {doc,setDoc,getDoc,serverTimestamp} from "firebase/firestore";
 import { userService } from "../User/userService";
 
+function assertB2CAccess(profile) {
+    const role = profile?.role || 'user';
+    if (role === 'business' || role === 'employee') {
+        throw new Error("This account is managed for business use. Please use the web dashboard.");
+    }
+}
+
 export async function registerUserWithEmail(email, password, displayName) {
     try {
         console.log("[authService] Registering user:", email, "with name:", displayName);
@@ -31,7 +38,9 @@ export async function registerUserWithEmail(email, password, displayName) {
         await userService.createUserProfile(user.uid, {
             email: user.email,
             displayName: userName,
-            photoURL: null
+            photoURL: null,
+            role: 'user',
+            businessId: null
         });
         
         console.log("[authService] Profile created successfully in Firestore");
@@ -58,9 +67,12 @@ export async function loginUserWithEmail(email, password) {
             await userService.createUserProfile(user.uid, {
                 email: user.email,
                 displayName: user.displayName || email.split('@')[0],
-                photoURL: user.photoURL
+                photoURL: user.photoURL,
+                role: 'user',
+                businessId: null
             });
         } else {
+            assertB2CAccess(profile);
             // Sincronizează datele din Firebase Auth cu Firestore
             console.log("[authService] Syncing Auth data with Firestore");
             const needsUpdate = 
@@ -101,9 +113,12 @@ export async function loginUserWithGoogle() {
             await userService.createUserProfile(user.uid, {
                 email: user.email,
                 displayName: user.displayName || user.email.split('@')[0],
-                photoURL: user.photoURL
+                photoURL: user.photoURL,
+                role: 'user',
+                businessId: null
             });
         } else {
+            assertB2CAccess(profile);
             // Sincronizează datele din Google cu Firestore
             console.log("[authService] Syncing Google data with Firestore");
             const needsUpdate = 
