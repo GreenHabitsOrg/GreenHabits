@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { StyleSheet, StatusBar, View } from 'react-native';
+import { StatusBar, View } from 'react-native';
 import { Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import TasksHeader from '../page_assets/Tasks/TasksHeader';
 import TasksList from '../page_assets/Tasks/TasksList';
 import RedeemButton from '../page_assets/Tasks/RedeemButton';
+import styles from '../page_assets/Tasks/TasksStyles';
 
 export default function Tasks() {
   const scrollY = new Animated.Value(0);
@@ -42,33 +43,3 @@ export default function Tasks() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  mainContainer: {
-    flex: 1,
-    backgroundColor: '#F5EFE6',
-  },
-  scrollContent: {
-    paddingBottom: 20,
-  },
-  backgroundBlobTop: {
-    position: 'absolute',
-    top: -100,
-    right: -80,
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: '#DDE6DE',
-    opacity: 0.4,
-  },
-  backgroundBlobBottom: {
-    position: 'absolute',
-    bottom: -80,
-    left: -60,
-    width: 250,
-    height: 250,
-    borderRadius: 125,
-    backgroundColor: '#C5D9D0',
-    opacity: 0.3,
-  },
-});
