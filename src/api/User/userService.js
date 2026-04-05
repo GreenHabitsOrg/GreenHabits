@@ -17,7 +17,8 @@ const DEFAULT_SETTINGS = {
   reminderTime: '09:00',
   darkMode: false,
   language: 'en',
-  shareDataForImpact: true
+  shareDataForImpact: true,
+  workplaceAnonymity: false
 };
 
 function normalizeRole(role) {
@@ -108,7 +109,10 @@ export const userService = {
           ...data,
           role: normalizeRole(data.role),
           businessId: data.businessId ?? null,
-          settings: data.settings || DEFAULT_SETTINGS,
+          settings: {
+            ...DEFAULT_SETTINGS,
+            ...(data.settings || {})
+          },
           social: data.social || DEFAULT_SOCIAL
         };
 
@@ -119,7 +123,11 @@ export const userService = {
         if (!('businessId' in data)) {
           migration.businessId = normalizedProfile.businessId;
         }
-        if (!data.settings) {
+        const hasMissingSettingsFields = !data.settings || Object.keys(DEFAULT_SETTINGS).some(
+          (key) => !(key in (data.settings || {}))
+        );
+
+        if (hasMissingSettingsFields) {
           migration.settings = normalizedProfile.settings;
         }
         if (!data.social) {
@@ -160,31 +168,31 @@ export const userService = {
   },
 
   // Adaugă această funcție în userService
-async migrateUserToSocial(userId) {
-  try {
-    const userRef = doc(db, 'users', userId);
-    const userSnap = await getDoc(userRef);
-    
-    if (userSnap.exists()) {
-      const userData = userSnap.data();
-      
-      // Dacă nu are social, adaugă-l
-      if (!userData.social) {
-        await updateDoc(userRef, {
-          social: {
-            friendsCount: 0,
-            followersCount: 0,
-            followingCount: 0,
-            isPublicProfile: true
-          }
-        });
-        console.log('User migrated to include social fields');
+  async migrateUserToSocial(userId) {
+    try {
+      const userRef = doc(db, 'users', userId);
+      const userSnap = await getDoc(userRef);
+
+      if (userSnap.exists()) {
+        const userData = userSnap.data();
+
+        // Dacă nu are social, adaugă-l
+        if (!userData.social) {
+          await updateDoc(userRef, {
+            social: {
+              friendsCount: 0,
+              followersCount: 0,
+              followingCount: 0,
+              isPublicProfile: true
+            }
+          });
+          console.log('User migrated to include social fields');
+        }
       }
+    } catch (error) {
+      console.error('Error migrating user:', error);
     }
-  } catch (error) {
-    console.error('Error migrating user:', error);
-  }
-},
+  },
 
   // ═══════════════════════════════════════
   // 4. STATS - Actualizează statistici după habit completion

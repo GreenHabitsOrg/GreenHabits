@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { ScrollView, View, Text, StyleSheet, ActivityIndicator, StatusBar, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import StatsCalendar from '../page_assets/Stats/StatsCalendar';
-import StatsActions from '../page_assets/Stats/StatsActions';
-import StatsSummary from '../page_assets/Stats/StatsSummary';
-import { useStats } from '../page_assets/Stats/Hooks';
+import StatsCalendar from '../components/Stats/StatsCalendar';
+import StatsActions from '../components/Stats/StatsActions';
+import StatsSummary from '../components/Stats/StatsSummary';
+import { useStats } from '../components/Stats/Hooks';
 
 export default function Stats() {
   const today = new Date();

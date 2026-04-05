@@ -1,4 +1,4 @@
-// src/frontend/page_assets/redeem/RewardsData.js
+// src/frontend/components/redeem/RewardsData.js
 // Rewards list & category labels (React Native safe)
 import { GetRewards } from "../../../api/Redeem/GetRewards";
 import { CategoryLabelsRewards } from "../../../api/Redeem/CategoryLabelsRewards";

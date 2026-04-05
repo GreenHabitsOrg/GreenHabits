@@ -65,8 +65,7 @@ export const statsService = {
         completionsRef,
         where('date', '>=', startDate),
         where('date', '<=', endDate),
-        orderBy('date', 'desc'),
-        orderBy('completedAt', 'desc')
+        orderBy('date', 'desc')
       );
       
       const snapshot = await getDocs(q);

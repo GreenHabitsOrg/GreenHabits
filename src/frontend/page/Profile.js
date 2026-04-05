@@ -1,10 +1,10 @@
 import { View, StyleSheet, ActivityIndicator, ScrollView, Text, StatusBar } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import ProfileHeader from "../page_assets/Profile/ProfileHeader";
-import PointsBanner from "../page_assets/Profile/PointsBanner";
-import ProfileStats from "../page_assets/Profile/ProfileStats";
-import ProfileSettings from "../page_assets/Profile/ProfileSettings";
-import { useProfile } from "../page_assets/Profile/Hooks";
+import ProfileHeader from "../components/Profile/ProfileHeader";
+import PointsBanner from "../components/Profile/PointsBanner";
+import ProfileStats from "../components/Profile/ProfileStats";
+import ProfileSettings from "../components/Profile/ProfileSettings";
+import { useProfile } from "../components/Profile/Hooks";
 
 const Profile = () => {
 	const { profile, loading, error, refreshProfile } = useProfile();

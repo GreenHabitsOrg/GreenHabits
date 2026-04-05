@@ -4,11 +4,11 @@ import { Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import HeroSection from '../page_assets/Home/HeroSection';
-import RecyclingMap from '../page_assets/Home/RecyclingMap';
-import Leaderboard from '../page_assets/Home/Leaderboard';
-import EcoStats from '../page_assets/Home/EcoStats';
-import EcoThought from '../page_assets/Home/EcoThought';
+import HeroSection from '../components/Home/HeroSection';
+import RecyclingMap from '../components/Home/RecyclingMap';
+import Leaderboard from '../components/Home/Leaderboard';
+import EcoStats from '../components/Home/EcoStats';
+import EcoThought from '../components/Home/EcoThought';
 
 export default function Home() {
   const scrollY = new Animated.Value(0);
@@ -22,7 +22,7 @@ export default function Home() {
         <SafeAreaView edges={['top']}>
           <View style={styles.headerContent}>
             <View style={styles.logoSection}>
-              <Image source={require('../page_assets/Home/assets/logo.png')} style={styles.logo} resizeMode="contain" />
+              <Image source={require('../components/Home/assets/logo.png')} style={styles.logo} resizeMode="contain" />
             </View>
             
             <View style={styles.textSection}>
@@ -55,9 +55,9 @@ export default function Home() {
         scrollEventThrottle={16}
         style={styles.scrollView}
       >
-          <HeroSection bannerSource={require('../page_assets/Home/assets/green_leafs.png')} />
+          <HeroSection bannerSource={require('../components/Home/assets/green_leafs.png')} />
           <EcoStats />
-          <EcoThought containerImage={require('../page_assets/Home/assets/red_leafs.png')} />
+          <EcoThought containerImage={require('../components/Home/assets/red_leafs.png')} />
           <RecyclingMap />
           <Leaderboard />
       </Animated.ScrollView>
