@@ -3,8 +3,8 @@ import { StyleSheet, StatusBar, View, Text, ActivityIndicator } from 'react-nati
 import { Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import FriendsLeaderboard from '../page_assets/Friends/FriendsLeaderboard';
-import FriendsList from '../page_assets/Friends/FriendsList';
+import FriendsLeaderboard from '../components/Friends/FriendsLeaderboard';
+import FriendsList from '../components/Friends/FriendsList';
 import { friendsService } from '../../api/Friends/friendService';
 
 export default function Friends() {

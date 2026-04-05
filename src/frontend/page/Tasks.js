@@ -3,9 +3,9 @@ import { StyleSheet, StatusBar, View } from 'react-native';
 import { Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import TasksHeader from '../page_assets/Tasks/TasksHeader';
-import TasksList from '../page_assets/Tasks/TasksList';
-import RedeemButton from '../page_assets/Tasks/RedeemButton';
+import TasksHeader from '../components/Tasks/TasksHeader';
+import TasksList from '../components/Tasks/TasksList';
+import RedeemButton from '../components/Tasks/RedeemButton';
 
 export default function Tasks() {
   const scrollY = new Animated.Value(0);

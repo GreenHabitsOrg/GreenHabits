@@ -1,11 +1,11 @@
 import { View, Text, StyleSheet, ScrollView, StatusBar, KeyboardAvoidingView, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import AuthHeader from "../page_assets/Auth/AuthHeader";
-import AuthInputs from "../page_assets/Auth/AuthInputs";
-import AuthActions from "../page_assets/Auth/AuthActions";
-import AuthFooter from "../page_assets/Auth/AuthFooter";
-import { useAuth } from "../page_assets/Auth/Hooks";
+import AuthHeader from "../components/Auth/AuthHeader";
+import AuthInputs from "../components/Auth/AuthInputs";
+import AuthActions from "../components/Auth/AuthActions";
+import AuthFooter from "../components/Auth/AuthFooter";
+import { useAuth } from "../components/Auth/Hooks";
 
 export default function Auth({ setIsAuthenticated }) {
   const auth = useAuth();

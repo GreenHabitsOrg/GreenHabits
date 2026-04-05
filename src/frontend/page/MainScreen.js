@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { View, StyleSheet } from 'react-native';
 import SwipeableNavigator from '../navigation/SwipeableNavigator';
-import NavBar from '../page_assets/Common/NavBar';
+import NavBar from '../components/Common/NavBar';
 
 export default function MainScreen() {
   const [currentPage, setCurrentPage] = useState(0); // Track page by index

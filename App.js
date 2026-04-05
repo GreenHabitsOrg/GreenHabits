@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react"; // 1. Importam useState si useEffect
 import { StatusBar } from "expo-status-bar";
-import Splash from './src/frontend/page_assets/Common/Splash';
+import Splash from './src/frontend/components/Common/Splash';
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProvider } from 'react-native-safe-area-context';

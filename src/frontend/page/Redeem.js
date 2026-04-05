@@ -13,14 +13,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   getRewardsFromFirestore,
   getCategoryLabelsFromFirestore,
-} from "../page_assets/Redeem/RewardsData";
-import RewardCard from "../page_assets/Redeem/RedeemCard";
-import PopupRedeem from "../page_assets/Redeem/PopupRedeem";
-import DetailsModal from "../page_assets/Redeem/DetailsModal";
-import FilterSortControls from "../page_assets/Redeem/FilterSortControls";
+} from "../components/Redeem/RewardsData";
+import RewardCard from "../components/Redeem/RedeemCard";
+import PopupRedeem from "../components/Redeem/PopupRedeem";
+import DetailsModal from "../components/Redeem/DetailsModal";
+import FilterSortControls from "../components/Redeem/FilterSortControls";
 
 // ✅ IMPORT CORECT (Fără acolade, pentru că este export default)
-import useRedeemState from "../page_assets/Redeem/Hooks"; 
+import useRedeemState from "../components/Redeem/Hooks"; 
 
 const { width } = Dimensions.get('window');
 

@@ -53,6 +53,13 @@ yarn-error.*
 # Logs
 logs
 *.log
+*.hprof
+
+# AI tooling
+.agent/
+.agents/
+.claude/
+.gemini/
 
 # OS
 Thumbs.db
