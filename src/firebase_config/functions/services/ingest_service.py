@@ -1,0 +1,301 @@
+"""
+Ingest Service — C1 Responsibility 1
+=====================================
+Receives the HTTP POST from the mobile app (user presses "START" on a task),
+validates the raw payload structure, creates a `ValidationJob` document in
+Firestore with status ``"pending"``, and immediately returns HTTP 202 with
+the ``jobId``.
+
+Contract:
+  - Does ZERO math and ZERO business logic.
+  - Returns fast (<100 ms target). The heavy validation runs in the
+    background worker triggered by ``on_document_created``.
+  - Respects ZDR: raw GPS arrays are written to Firestore *only* in the
+    ephemeral Group-B fields (they will be deleted by the background worker
+    after processing).  This service itself never reads them back.
+
+ValidationJob lifecycle:
+  pending → validating → validated | rejected | error
+"""
+
+import json
+import logging
+from typing import Any, Dict, Tuple
+
+import firebase_admin
+from firebase_admin import firestore
+from firebase_functions import https_fn
+
+logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Firestore client (lazy singleton, safe for Cloud Functions cold-start)
+# ---------------------------------------------------------------------------
+
+_db = None
+
+
+def _get_db():
+    global _db
+    if not firebase_admin._apps:
+        firebase_admin.initialize_app()
+    if _db is None:
+        _db = firestore.client()
+    return _db
+
+
+# ---------------------------------------------------------------------------
+# JSON response helper
+# ---------------------------------------------------------------------------
+
+def _json_response(payload: Dict[str, Any], status_code: int = 200) -> https_fn.Response:
+    return https_fn.Response(
+        response=json.dumps(payload),
+        status=status_code,
+        headers={"Content-Type": "application/json"},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Payload validators
+# Raise ValueError with a user-readable message on any structural problem.
+# These checks are intentionally lightweight — no math, no business rules.
+# ---------------------------------------------------------------------------
+
+def _require_string(data: Dict[str, Any], field: str) -> str:
+    """Return the non-empty string value of *field* or raise ValueError."""
+    value = data.get(field)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"Missing or invalid field: '{field}' must be a non-empty string.")
+    return value.strip()
+
+
+def _require_bool(data: Dict[str, Any], field: str) -> bool:
+    """Return the boolean value of *field* or raise ValueError."""
+    value = data.get(field)
+    if not isinstance(value, bool):
+        raise ValueError(f"Missing or invalid field: '{field}' must be a boolean.")
+    return value
+
+
+def _require_non_negative_int(data: Dict[str, Any], field: str) -> int:
+    """Return the non-negative integer value of *field* or raise ValueError."""
+    value = data.get(field)
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ValueError(f"Missing or invalid field: '{field}' must be a non-negative integer.")
+    return value
+
+
+def _validate_gps_point(point: Any, array_name: str, index: int) -> None:
+    """
+    Check that a single GPS point has the minimum required structure.
+    Does NOT perform any geographic range or inter-point distance checks —
+    that is the background worker's job.
+    """
+    if not isinstance(point, dict):
+        raise ValueError(
+            f"'{array_name}[{index}]' must be an object with latitude, longitude, timestamp."
+        )
+    for required_key in ("latitude", "longitude", "timestamp"):
+        if required_key not in point:
+            raise ValueError(
+                f"'{array_name}[{index}]' is missing required key: '{required_key}'."
+            )
+    try:
+        float(point["latitude"])
+        float(point["longitude"])
+        int(point["timestamp"])
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"'{array_name}[{index}]' has non-numeric latitude, longitude, or timestamp."
+        )
+
+
+def _validate_gps_array(data: Dict[str, Any], field: str) -> list:
+    """
+    Return the GPS array from *data[field]* after structural validation.
+    Requires at least 1 point (empty array is meaningless for any pipeline).
+    """
+    array = data.get(field)
+    if not isinstance(array, list):
+        raise ValueError(f"'{field}' must be an array.")
+    if len(array) == 0:
+        raise ValueError(f"'{field}' must contain at least one GPS point.")
+    for i, point in enumerate(array):
+        _validate_gps_point(point, field, i)
+    return array
+
+
+def _parse_and_validate_payload(data: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Parse and structurally validate the full ingest payload.
+
+    Expected shape (from the mobile client POST body):
+    {
+        "userId":        string   — Firebase Auth uid
+        "companyId":     string   — B2B company identifier
+        "taskId":        string   — which daily task
+        "taskType":      string   — "motion" | "vision"  (routing hint)
+        "gpsStartArray": [ { latitude, longitude, timestamp }, ... ]
+        "gpsStopArray":  [ { latitude, longitude, timestamp }, ... ]
+        "stepCount":     int  (≥ 0)
+        "isMocked":      bool — whether device GPS was simulated
+    }
+
+    Returns a clean dict with all validated values ready for Firestore.
+    Raises ValueError for any structural problem.
+    """
+    user_id    = _require_string(data, "userId")
+    company_id = _require_string(data, "companyId")
+    task_id    = _require_string(data, "taskId")
+    task_type  = _require_string(data, "taskType")
+
+    allowed_task_types = {"motion", "vision"}
+    if task_type not in allowed_task_types:
+        raise ValueError(
+            f"Invalid taskType: '{task_type}'. Must be one of {sorted(allowed_task_types)}."
+        )
+
+    gps_start_array = _validate_gps_array(data, "gpsStartArray")
+    gps_stop_array  = _validate_gps_array(data, "gpsStopArray")
+    step_count      = _require_non_negative_int(data, "stepCount")
+    is_mocked       = _require_bool(data, "isMocked")
+
+    return {
+        "user_id":        user_id,
+        "company_id":     company_id,
+        "task_id":        task_id,
+        "task_type":      task_type,
+        "gps_start_array": gps_start_array,
+        "gps_stop_array":  gps_stop_array,
+        "step_count":     step_count,
+        "is_mocked":      is_mocked,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Firestore write
+# ---------------------------------------------------------------------------
+
+def _create_validation_job(parsed: Dict[str, Any]) -> Tuple[str, Any]:
+    """
+    Write a new ValidationJob document to ``validation_jobs/{jobId}``
+    with ``status: "pending"`` and all Group-A + Group-B fields.
+
+    Group A — Identity (permanent):
+        jobId, userId, companyId, taskId, taskType, createdAt
+
+    Group B — Raw Input (ephemeral, deleted by the background worker):
+        gpsStartArray, gpsStopArray, stepCount, isMocked
+
+    Group C — Results: NOT written here. Written only by the background
+    worker after processing.
+
+    Returns (job_id, server_timestamp_reference).
+    """
+    db = _get_db()
+
+    # Firestore auto-generates the document ID — this becomes the jobId.
+    job_ref = db.collection("validation_jobs").document()
+
+    doc = {
+        # ── Group A: Identity ────────────────────────────────────────────
+        "jobId":     job_ref.id,
+        "userId":    parsed["user_id"],
+        "companyId": parsed["company_id"],
+        "taskId":    parsed["task_id"],
+        "taskType":  parsed["task_type"],
+        "createdAt": firestore.SERVER_TIMESTAMP,
+
+        # ── Status ───────────────────────────────────────────────────────
+        "status": "pending",
+
+        # ── Group B: Ephemeral Raw Input ─────────────────────────────────
+        # These fields are in-transit only.  The background on_document_created
+        # worker reads them, runs all math in RAM, then DELETEs them from this
+        # document using Firestore DELETE sentinels in the same write that
+        # sets the final status.  They are never read by the mobile app.
+        "gpsStartArray": parsed["gps_start_array"],
+        "gpsStopArray":  parsed["gps_stop_array"],
+        "stepCount":     parsed["step_count"],
+        "isMocked":      parsed["is_mocked"],
+    }
+
+    job_ref.set(doc)
+    logger.info("ValidationJob created: jobId=%s userId=%s taskId=%s",
+                job_ref.id, parsed["user_id"], parsed["task_id"])
+
+    return job_ref.id
+
+
+# ---------------------------------------------------------------------------
+# Public entry point (called from main.py)
+# ---------------------------------------------------------------------------
+
+def ingest_task(req: https_fn.Request) -> https_fn.Response:
+    """
+    HTTP POST handler — C1 Ingest Service.
+
+    Steps:
+      1. Enforce POST method.
+      2. Parse and structurally validate JSON body.
+      3. Create ValidationJob document in Firestore (status: "pending").
+      4. Return HTTP 202 Accepted with { jobId }.
+
+    This function deliberately does no math and no business rule evaluation.
+    Everything is offloaded to the background on_document_created worker.
+    """
+
+    # ── 1. Method guard ──────────────────────────────────────────────────────
+    if req.method != "POST":
+        return _json_response(
+            {"status": "error", "reason": "Method not allowed. Use POST."},
+            status_code=405,
+        )
+
+    # ── 2. Parse JSON body ───────────────────────────────────────────────────
+    try:
+        body = req.get_json(silent=False)
+    except Exception:
+        return _json_response(
+            {"status": "error", "reason": "Malformed JSON payload."},
+            status_code=400,
+        )
+
+    if not isinstance(body, dict):
+        return _json_response(
+            {"status": "error", "reason": "JSON payload must be an object."},
+            status_code=400,
+        )
+
+    # ── 3. Structural validation ─────────────────────────────────────────────
+    try:
+        parsed = _parse_and_validate_payload(body)
+    except ValueError as exc:
+        return _json_response(
+            {"status": "error", "reason": str(exc)},
+            status_code=422,
+        )
+
+    # ── 4. Create ValidationJob in Firestore ─────────────────────────────────
+    try:
+        job_id = _create_validation_job(parsed)
+    except Exception:
+        logger.exception("Failed to write ValidationJob to Firestore.")
+        return _json_response(
+            {"status": "error", "reason": "Internal error while creating validation job."},
+            status_code=500,
+        )
+
+    # ── 5. Return 202 Accepted ───────────────────────────────────────────────
+    # The client should now open an onSnapshot listener on
+    # validation_jobs/{jobId} and wait for status to change from "pending".
+    return _json_response(
+        {
+            "status": "accepted",
+            "jobId": job_id,
+            "message": "Validation job queued. Listen to validation_jobs/{jobId} for real-time updates.",
+        },
+        status_code=202,
+    )
