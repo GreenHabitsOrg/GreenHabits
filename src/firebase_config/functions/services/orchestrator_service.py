@@ -1,9 +1,15 @@
 import json
 from typing import Any, Dict, List, Optional, Tuple
 
-from firebase_functions import https_fn
+from firebase_functions import firestore_fn, https_fn
 
-from database.firestore import create_trip_log, upsert_user_impact
+from database.firestore import (
+	apply_validated_effects_once,
+	claim_validation_job,
+	create_trip_log,
+	finalize_validation_job,
+	upsert_user_impact,
+)
 from utils.geo_math import (
 	calculate_average_speed_kmh,
 	calculate_duration_hours,
@@ -58,34 +64,192 @@ def _parse_location(location_data: Any, location_name: str) -> Tuple[float, floa
 
 
 def _parse_location_array(array_data: Any, array_name: str) -> List[Tuple[float, float, int]]:
-    if not isinstance(array_data, list) or len(array_data) == 0:
-        raise ValueError(f"{array_name} must be a non-empty array of location objects.")
+	if not isinstance(array_data, list) or not array_data:
+		raise ValueError(f"{array_name} must be a non-empty array of location objects.")
 
-    parsed_points: List[Tuple[float, float, int]] = []
-    for index, point in enumerate(array_data):
-        parsed_points.append(_parse_location(point, f"{array_name}[{index}]"))
-    return parsed_points
+	parsed_points: List[Tuple[float, float, int]] = []
+	for index, point in enumerate(array_data):
+		parsed_points.append(_parse_location(point, f"{array_name}[{index}]"))
+
+	return parsed_points
 
 
 def _build_route_points(
-    start_points: List[Tuple[float, float, int]],
-    stop_points: List[Tuple[float, float, int]],
+	start_points: List[Tuple[float, float, int]],
+	stop_points: List[Tuple[float, float, int]],
 ) -> List[Tuple[float, float, int]]:
-    route_points = sorted([*start_points, *stop_points], key=lambda point: point[2])
-    if len(route_points) < 2:
-        raise ValueError("At least two valid GPS points are required across startArray and stopArray.")
-    return route_points
+	route_points = sorted([*start_points, *stop_points], key=lambda point: point[2])
+	if len(route_points) < 2:
+		raise ValueError("At least two valid GPS points are required across gpsStartArray and gpsStopArray.")
+	return route_points
 
 
 def _calculate_route_distance_km(route_points: List[Tuple[float, float, int]]) -> float:
-    total_distance_km = 0.0
+	total_distance_km = 0.0
 
-    for index in range(1, len(route_points)):
-        prev_lat, prev_lon, _ = route_points[index - 1]
-        curr_lat, curr_lon, _ = route_points[index]
-        total_distance_km += haversine_distance_km(prev_lat, prev_lon, curr_lat, curr_lon)
+	for index in range(1, len(route_points)):
+		prev_lat, prev_lon, _ = route_points[index - 1]
+		curr_lat, curr_lon, _ = route_points[index]
+		total_distance_km += haversine_distance_km(prev_lat, prev_lon, curr_lat, curr_lon)
 
-    return total_distance_km
+	return total_distance_km
+
+
+def _parse_validation_job_payload(job_data: Dict[str, Any]) -> Dict[str, Any]:
+	user_id = _get_required_string(job_data, "userId")
+	company_id = _get_required_string(job_data, "companyId")
+
+	task_id_raw = job_data.get("taskId")
+	task_id = str(task_id_raw).strip() if task_id_raw is not None else ""
+
+	step_count = job_data.get("stepCount")
+	if not isinstance(step_count, int) or isinstance(step_count, bool) or step_count < 0:
+		raise ValueError("Invalid stepCount: must be a non-negative integer.")
+
+	is_mocked = job_data.get("isMocked")
+	if not isinstance(is_mocked, bool):
+		raise ValueError("Invalid isMocked: must be a boolean.")
+
+	start_points = _parse_location_array(job_data.get("gpsStartArray"), "gpsStartArray")
+	stop_points = _parse_location_array(job_data.get("gpsStopArray"), "gpsStopArray")
+	route_points = _build_route_points(start_points, stop_points)
+
+	start_lat, start_lon, start_ts = route_points[0]
+	stop_lat, stop_lon, stop_ts = route_points[-1]
+
+	return {
+		"user_id": user_id,
+		"company_id": company_id,
+		"task_id": task_id,
+		"start_lat": start_lat,
+		"start_lon": start_lon,
+		"start_ts": start_ts,
+		"stop_lat": stop_lat,
+		"stop_lon": stop_lon,
+		"stop_ts": stop_ts,
+		"start_array": start_points,
+		"stop_array": stop_points,
+		"route_points": route_points,
+		"step_count": step_count,
+		"is_mocked": is_mocked,
+	}
+
+
+def process_validation_job_document_created(event: firestore_fn.Event[Any]) -> None:
+	"""Background worker for newly created validation jobs."""
+	if event.data is None:
+		return
+
+	job_id = (event.params or {}).get("jobId")
+	if not isinstance(job_id, str) or not job_id.strip():
+		return
+
+	claimed, job_data = claim_validation_job(job_id)
+	if not claimed:
+		return
+
+	try:
+		parsed = _parse_validation_job_payload(job_data)
+
+		if parsed["is_mocked"]:
+			finalize_validation_job(
+				job_id=job_id,
+				status="rejected",
+				result_fields={
+					"category": "walking",
+					"rejectionReason": "Mocked GPS detected. Invalid for ESG reporting.",
+					"taskId": parsed["task_id"] or None,
+				},
+			)
+			return
+
+		total_distance_km = _calculate_route_distance_km(parsed["route_points"])
+		duration_hours = calculate_duration_hours(parsed["start_ts"], parsed["stop_ts"])
+		average_speed_kmh = calculate_average_speed_kmh(total_distance_km, duration_hours)
+		steps_per_km = calculate_steps_per_km(parsed["step_count"], total_distance_km)
+
+		rejection_reason = _walking_rejection_reason(
+			total_distance_km=total_distance_km,
+			average_speed_kmh=average_speed_kmh,
+			steps_per_km=steps_per_km,
+			step_count=parsed["step_count"],
+		)
+
+		if rejection_reason:
+			finalize_validation_job(
+				job_id=job_id,
+				status="rejected",
+				result_fields={
+					"category": "walking",
+					"taskId": parsed["task_id"] or None,
+					"distanceKm": round(total_distance_km, 6),
+					"durationHours": round(duration_hours, 6),
+					"averageSpeedKmh": round(average_speed_kmh, 6),
+					"stepsPerKm": round(steps_per_km, 6) if steps_per_km is not None else None,
+					"rejectionReason": rejection_reason,
+				},
+			)
+			return
+
+		category = "walking"
+		co2_saved_kg = total_distance_km * CO2_BASELINE_KG_PER_KM
+		points_earned = int(co2_saved_kg * POINTS_PER_KG_CO2)
+
+		finalize_validation_job(
+			job_id=job_id,
+			status="validated",
+			result_fields={
+				"category": category,
+				"taskId": parsed["task_id"] or None,
+				"distanceKm": round(total_distance_km, 6),
+				"durationHours": round(duration_hours, 6),
+				"averageSpeedKmh": round(average_speed_kmh, 6),
+				"stepsPerKm": round(steps_per_km, 6) if steps_per_km is not None else None,
+				"co2SavedKg": round(co2_saved_kg, 6),
+				"pointsEarned": points_earned,
+			},
+		)
+
+		apply_validated_effects_once(
+			job_id=job_id,
+			company_id=parsed["company_id"],
+			user_id=parsed["user_id"],
+			points_delta=points_earned,
+			co2_delta_kg=co2_saved_kg,
+			trip_payload={
+				"user_id": parsed["user_id"],
+				"company_id": parsed["company_id"],
+				"category": category,
+				"status": "validated",
+				"distance_km": total_distance_km,
+				"duration_hours": duration_hours,
+				"average_speed_kmh": average_speed_kmh,
+				"steps_per_km": steps_per_km,
+				"co2_saved_kg": co2_saved_kg,
+				"points_earned": points_earned,
+				"isMocked": parsed["is_mocked"],
+				"stepCount": parsed["step_count"],
+			},
+		)
+
+	except ValueError as exc:
+		finalize_validation_job(
+			job_id=job_id,
+			status="error",
+			result_fields={
+				"errorCode": "invalid_payload",
+				"errorMessageSafe": str(exc),
+			},
+		)
+	except Exception:
+		finalize_validation_job(
+			job_id=job_id,
+			status="error",
+			result_fields={
+				"errorCode": "internal_error",
+				"errorMessageSafe": "Validation processing failed.",
+			},
+		)
 
 
 def _parse_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -100,28 +264,21 @@ def _parse_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
 	if not isinstance(is_mocked, bool):
 		raise ValueError("Invalid isMocked: must be a boolean.")
 
-    start_points = _parse_location_array(payload.get("startArray"), "startArray")
-    stop_points = _parse_location_array(payload.get("stopArray"), "stopArray")
-    route_points = _build_route_points(start_points, stop_points)
+	start_lat, start_lon, start_ts = _parse_location(payload.get("startLoc"), "startLoc")
+	stop_lat, stop_lon, stop_ts = _parse_location(payload.get("stopLoc"), "stopLoc")
 
-    start_lat, start_lon, start_ts = route_points[0]
-    stop_lat, stop_lon, stop_ts = route_points[-1]
-
-    return {
-        "user_id": user_id,
-        "company_id": company_id,
-        "start_lat": start_lat,
-        "start_lon": start_lon,
-        "start_ts": start_ts,
-        "stop_lat": stop_lat,
-        "stop_lon": stop_lon,
-        "stop_ts": stop_ts,
-        "start_array": start_points,
-        "stop_array": stop_points,
-        "route_points": route_points,
-        "step_count": step_count,
-        "is_mocked": is_mocked,
-    }
+	return {
+		"user_id": user_id,
+		"company_id": company_id,
+		"start_lat": start_lat,
+		"start_lon": start_lon,
+		"start_ts": start_ts,
+		"stop_lat": stop_lat,
+		"stop_lon": stop_lon,
+		"stop_ts": stop_ts,
+		"step_count": step_count,
+		"is_mocked": is_mocked,
+	}
 
 
 def _walking_rejection_reason(
@@ -178,10 +335,15 @@ def validate_walking_task(req: https_fn.Request) -> https_fn.Response:
 				}
 			)
 
-        total_distance_km = _calculate_route_distance_km(parsed["route_points"])
-        duration_hours = calculate_duration_hours(parsed["start_ts"], parsed["stop_ts"])
-        average_speed_kmh = calculate_average_speed_kmh(total_distance_km, duration_hours)
-        steps_per_km = calculate_steps_per_km(parsed["step_count"], total_distance_km)
+		total_distance_km = haversine_distance_km(
+			parsed["start_lat"],
+			parsed["start_lon"],
+			parsed["stop_lat"],
+			parsed["stop_lon"],
+		)
+		duration_hours = calculate_duration_hours(parsed["start_ts"], parsed["stop_ts"])
+		average_speed_kmh = calculate_average_speed_kmh(total_distance_km, duration_hours)
+		steps_per_km = calculate_steps_per_km(parsed["step_count"], total_distance_km)
 
 		rejection_reason = _walking_rejection_reason(
 			total_distance_km=total_distance_km,
@@ -212,34 +374,22 @@ def validate_walking_task(req: https_fn.Request) -> https_fn.Response:
 			co2_delta_kg=co2_saved_kg,
 		)
 
-        trip_log_id = create_trip_log(
-            {
-                "user_id": parsed["user_id"],
-                "company_id": parsed["company_id"],
-                "category": category,
-                "status": "validated",
-                "startLoc": {
-                    "latitude": parsed["start_lat"],
-                    "longitude": parsed["start_lon"],
-                    "timestamp": parsed["start_ts"],
-                },
-                "stopLoc": {
-                    "latitude": parsed["stop_lat"],
-                    "longitude": parsed["stop_lon"],
-                    "timestamp": parsed["stop_ts"],
-                },
-                "startArrayCount": len(parsed["start_array"]),
-                "stopArrayCount": len(parsed["stop_array"]),
-                "stepCount": parsed["step_count"],
-                "isMocked": parsed["is_mocked"],
-                "distance_km": total_distance_km,
-                "duration_hours": duration_hours,
-                "average_speed_kmh": average_speed_kmh,
-                "steps_per_km": steps_per_km,
-                "co2_saved_kg": co2_saved_kg,
-                "points_earned": points_earned,
-            }
-        )
+		trip_log_id = create_trip_log(
+			{
+				"user_id": parsed["user_id"],
+				"company_id": parsed["company_id"],
+				"category": category,
+				"status": "validated",
+				"distance_km": total_distance_km,
+				"duration_hours": duration_hours,
+				"average_speed_kmh": average_speed_kmh,
+				"steps_per_km": steps_per_km,
+				"co2_saved_kg": co2_saved_kg,
+				"points_earned": points_earned,
+				"isMocked": parsed["is_mocked"],
+				"stepCount": parsed["step_count"],
+			}
+		)
 
 		return _json_response(
 			{
