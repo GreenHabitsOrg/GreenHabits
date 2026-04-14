@@ -1,4 +1,4 @@
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import firebase_admin
 from firebase_admin import firestore
@@ -20,6 +20,13 @@ TRIP_LOG_ALLOWED_FIELDS = {
 	"points_earned",
 	"isMocked",
 	"stepCount",
+}
+
+VALIDATION_JOB_EPHEMERAL_FIELDS = {
+	"gpsStartArray",
+	"gpsStopArray",
+	"stepCount",
+	"isMocked",
 }
 
 
@@ -78,4 +85,126 @@ def create_trip_log(trip_payload: Dict[str, Any]) -> str:
 	doc_ref = db.collection("trip_logs").document()
 	doc_ref.set(payload)
 	return doc_ref.id
+
+
+def claim_validation_job(job_id: str) -> tuple[bool, Dict[str, Any]]:
+	"""Atomically claim a pending validation job for processing."""
+	db = get_firestore_client()
+	job_ref = db.collection("validation_jobs").document(job_id)
+
+	@firestore.transactional
+	def _claim(transaction):
+		snapshot = job_ref.get(transaction=transaction)
+		if not snapshot.exists:
+			return False, {}
+
+		job_data = snapshot.to_dict() or {}
+		if job_data.get("status") != "pending":
+			return False, job_data
+
+		transaction.update(
+			job_ref,
+			{
+				"status": "validating",
+				"validatingAt": firestore.SERVER_TIMESTAMP,
+			},
+		)
+		job_data["status"] = "validating"
+		return True, job_data
+
+	return _claim(db.transaction())
+
+
+def finalize_validation_job(
+	job_id: str,
+	status: str,
+	result_fields: Dict[str, Any],
+	delete_ephemeral: bool = True,
+) -> None:
+	"""Finalize validation job with aggregated result fields and optional ephemeral cleanup."""
+	db = get_firestore_client()
+	job_ref = db.collection("validation_jobs").document(job_id)
+
+	update_payload = dict(result_fields)
+	update_payload["status"] = status
+	update_payload["finalizedAt"] = firestore.SERVER_TIMESTAMP
+
+	if delete_ephemeral:
+		for field_name in VALIDATION_JOB_EPHEMERAL_FIELDS:
+			update_payload[field_name] = firestore.DELETE_FIELD
+
+	job_ref.update(update_payload)
+
+
+def apply_validated_effects_once(
+	job_id: str,
+	company_id: str,
+	user_id: str,
+	points_delta: int,
+	co2_delta_kg: float,
+	trip_payload: Dict[str, Any],
+) -> Dict[str, Any]:
+	"""Apply user impact and permanent trip log exactly once for a validated job."""
+	db = get_firestore_client()
+	job_ref = db.collection("validation_jobs").document(job_id)
+	user_ref = db.collection("companies").document(company_id).collection("users").document(user_id)
+	trip_ref = db.collection("trip_logs").document(job_id)
+
+	filtered_trip_payload = {
+		key: value
+		for key, value in dict(trip_payload).items()
+		if key in TRIP_LOG_ALLOWED_FIELDS
+	}
+	filtered_trip_payload["created_at"] = firestore.SERVER_TIMESTAMP
+
+	@firestore.transactional
+	def _apply_once(transaction):
+		job_snapshot = job_ref.get(transaction=transaction)
+		if not job_snapshot.exists:
+			return {"applied": False, "trip_log_id": None}
+
+		job_data = job_snapshot.to_dict() or {}
+		if job_data.get("status") != "validated":
+			return {"applied": False, "trip_log_id": job_data.get("tripLogId")}
+
+		if job_data.get("effectsApplied") is True:
+			return {"applied": False, "trip_log_id": job_data.get("tripLogId")}
+
+		transaction.set(
+			user_ref,
+			{
+				"company_id": company_id,
+				"points": firestore.Increment(points_delta),
+				"co2_saved_kg_total": firestore.Increment(co2_delta_kg),
+				"updated_at": firestore.SERVER_TIMESTAMP,
+			},
+			merge=True,
+		)
+
+		transaction.set(trip_ref, filtered_trip_payload, merge=True)
+
+		transaction.update(
+			job_ref,
+			{
+				"effectsApplied": True,
+				"effectsAppliedAt": firestore.SERVER_TIMESTAMP,
+				"tripLogId": trip_ref.id,
+			},
+		)
+
+		return {"applied": True, "trip_log_id": trip_ref.id}
+
+	apply_result = _apply_once(db.transaction())
+
+	if not apply_result.get("trip_log_id"):
+		return apply_result
+
+	user_snapshot = user_ref.get()
+	user_data = user_snapshot.to_dict() or {}
+	apply_result["user_totals"] = {
+		"points_total": int(user_data.get("points", 0)),
+		"co2_saved_kg_total": float(user_data.get("co2_saved_kg_total", 0.0)),
+	}
+
+	return apply_result
 
