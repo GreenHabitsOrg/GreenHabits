@@ -5,10 +5,10 @@ from firebase_functions import https_fn
 
 from database.firestore import create_trip_log, upsert_user_impact
 from utils.geo_math import (
-    calculate_average_speed_kmh,
-    calculate_duration_hours,
-    calculate_steps_per_km,
-    haversine_distance_km,
+	calculate_average_speed_kmh,
+	calculate_duration_hours,
+	calculate_steps_per_km,
+	haversine_distance_km,
 )
 
 
@@ -20,214 +20,205 @@ POINTS_PER_KG_CO2 = 10
 
 
 def _json_response(payload: Dict[str, Any], status_code: int = 200) -> https_fn.Response:
-    return https_fn.Response(
-        response=json.dumps(payload),
-        status=status_code,
-        headers={"Content-Type": "application/json"},
-    )
+	return https_fn.Response(
+		response=json.dumps(payload),
+		status=status_code,
+		headers={"Content-Type": "application/json"},
+	)
 
 
 def _get_required_string(data: Dict[str, Any], field_name: str) -> str:
-    value = data.get(field_name)
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"Invalid or missing field: {field_name}.")
-    return value.strip()
+	value = data.get(field_name)
+	if not isinstance(value, str) or not value.strip():
+		raise ValueError(f"Invalid or missing field: {field_name}.")
+	return value.strip()
 
 
 def _parse_location(location_data: Any, location_name: str) -> Tuple[float, float, int]:
-    if not isinstance(location_data, dict):
-        raise ValueError(f"{location_name} must be an object with latitude, longitude, timestamp.")
+	if not isinstance(location_data, dict):
+		raise ValueError(f"{location_name} must be an object with latitude, longitude, timestamp.")
 
-    try:
-        latitude = float(location_data["latitude"])
-        longitude = float(location_data["longitude"])
-        timestamp = int(location_data["timestamp"])
-    except (KeyError, TypeError, ValueError):
-        raise ValueError(
-            f"Invalid {location_name}: latitude/longitude/timestamp are required and must be numeric."
-        ) from None
+	try:
+		latitude = float(location_data["latitude"])
+		longitude = float(location_data["longitude"])
+		timestamp = int(location_data["timestamp"])
+	except (KeyError, TypeError, ValueError):
+		raise ValueError(
+			f"Invalid {location_name}: latitude/longitude/timestamp are required and must be numeric."
+		) from None
 
-    if not -90 <= latitude <= 90:
-        raise ValueError(f"Invalid {location_name}.latitude range.")
-    if not -180 <= longitude <= 180:
-        raise ValueError(f"Invalid {location_name}.longitude range.")
-    if timestamp <= 0:
-        raise ValueError(f"Invalid {location_name}.timestamp value.")
+	if not -90 <= latitude <= 90:
+		raise ValueError(f"Invalid {location_name}.latitude range.")
+	if not -180 <= longitude <= 180:
+		raise ValueError(f"Invalid {location_name}.longitude range.")
+	if timestamp <= 0:
+		raise ValueError(f"Invalid {location_name}.timestamp value.")
 
-    return latitude, longitude, timestamp
+	return latitude, longitude, timestamp
 
 
 def _parse_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
-    user_id = _get_required_string(payload, "userId")
-    company_id = _get_required_string(payload, "companyId")
+	user_id = _get_required_string(payload, "userId")
+	company_id = _get_required_string(payload, "companyId")
 
-    step_count = payload.get("stepCount")
-    if not isinstance(step_count, int) or isinstance(step_count, bool) or step_count < 0:
-        raise ValueError("Invalid stepCount: must be a non-negative integer.")
+	step_count = payload.get("stepCount")
+	if not isinstance(step_count, int) or isinstance(step_count, bool) or step_count < 0:
+		raise ValueError("Invalid stepCount: must be a non-negative integer.")
 
-    is_mocked = payload.get("isMocked")
-    if not isinstance(is_mocked, bool):
-        raise ValueError("Invalid isMocked: must be a boolean.")
+	is_mocked = payload.get("isMocked")
+	if not isinstance(is_mocked, bool):
+		raise ValueError("Invalid isMocked: must be a boolean.")
 
-    start_lat, start_lon, start_ts = _parse_location(payload.get("startLoc"), "startLoc")
-    stop_lat, stop_lon, stop_ts = _parse_location(payload.get("stopLoc"), "stopLoc")
+	start_lat, start_lon, start_ts = _parse_location(payload.get("startLoc"), "startLoc")
+	stop_lat, stop_lon, stop_ts = _parse_location(payload.get("stopLoc"), "stopLoc")
 
-    return {
-        "user_id": user_id,
-        "company_id": company_id,
-        "start_lat": start_lat,
-        "start_lon": start_lon,
-        "start_ts": start_ts,
-        "stop_lat": stop_lat,
-        "stop_lon": stop_lon,
-        "stop_ts": stop_ts,
-        "step_count": step_count,
-        "is_mocked": is_mocked,
-    }
+	return {
+		"user_id": user_id,
+		"company_id": company_id,
+		"start_lat": start_lat,
+		"start_lon": start_lon,
+		"start_ts": start_ts,
+		"stop_lat": stop_lat,
+		"stop_lon": stop_lon,
+		"stop_ts": stop_ts,
+		"step_count": step_count,
+		"is_mocked": is_mocked,
+	}
 
 
 def _walking_rejection_reason(
-    total_distance_km: float,
-    average_speed_kmh: float,
-    steps_per_km: Optional[float],
-    step_count: int,
+	total_distance_km: float,
+	average_speed_kmh: float,
+	steps_per_km: Optional[float],
+	step_count: int,
 ) -> Optional[str]:
-    if total_distance_km <= MIN_DISTANCE_KM:
-        return "Trip too short. Minimum 50 meters is required for ESG reporting."
+	if total_distance_km <= MIN_DISTANCE_KM:
+		return "Trip too short. Minimum 50 meters is required for ESG reporting."
 
-    if step_count <= 0:
-        return "No steps detected. Please ensure pedometer tracking is enabled."
+	if step_count <= 0:
+		return "No steps detected. Please ensure pedometer tracking is enabled."
 
-    if steps_per_km is None or steps_per_km <= MIN_STEPS_PER_KM:
-        return "Step density too low for walking. Please verify tracking data."
+	if steps_per_km is None or steps_per_km <= MIN_STEPS_PER_KM:
+		return "Step density too low for walking. Please verify tracking data."
 
-    if average_speed_kmh >= WALKING_MAX_SPEED_KMH:
-        return "Speed too high, please select biking/driving for this trip."
+	if average_speed_kmh >= WALKING_MAX_SPEED_KMH:
+		return "Speed too high, please select biking/driving for this trip."
 
-    return None
+	return None
 
 
 def validate_walking_task(req: https_fn.Request) -> https_fn.Response:
-    """Orchestrate walking task validation, anti-cheat checks, and ESG persistence."""
-    if req.method != "POST":
-        return _json_response(
-            {"status": "error", "reason": "Method not allowed. Use POST."},
-            status_code=405,
-        )
+	"""Orchestrate walking task validation, anti-cheat checks, and ESG persistence."""
+	if req.method != "POST":
+		return _json_response(
+			{"status": "error", "reason": "Method not allowed. Use POST."},
+			status_code=405,
+		)
 
-    try:
-        payload = req.get_json(silent=False)
-    except Exception:
-        return _json_response(
-            {"status": "error", "reason": "Malformed JSON payload."},
-            status_code=400,
-        )
+	try:
+		payload = req.get_json(silent=False)
+	except Exception:
+		return _json_response(
+			{"status": "error", "reason": "Malformed JSON payload."},
+			status_code=400,
+		)
 
-    if not isinstance(payload, dict):
-        return _json_response(
-            {"status": "error", "reason": "JSON payload must be an object."},
-            status_code=400,
-        )
+	if not isinstance(payload, dict):
+		return _json_response(
+			{"status": "error", "reason": "JSON payload must be an object."},
+			status_code=400,
+		)
 
-    try:
-        parsed = _parse_payload(payload)
+	try:
+		parsed = _parse_payload(payload)
 
-        if parsed["is_mocked"]:
-            return _json_response(
-                {
-                    "status": "rejected",
-                    "reason": "Mocked GPS detected. Invalid for ESG reporting.",
-                }
-            )
+		if parsed["is_mocked"]:
+			return _json_response(
+				{
+					"status": "rejected",
+					"reason": "Mocked GPS detected. Invalid for ESG reporting.",
+				}
+			)
 
-        total_distance_km = haversine_distance_km(
-            parsed["start_lat"],
-            parsed["start_lon"],
-            parsed["stop_lat"],
-            parsed["stop_lon"],
-        )
-        duration_hours = calculate_duration_hours(parsed["start_ts"], parsed["stop_ts"])
-        average_speed_kmh = calculate_average_speed_kmh(total_distance_km, duration_hours)
-        steps_per_km = calculate_steps_per_km(parsed["step_count"], total_distance_km)
+		total_distance_km = haversine_distance_km(
+			parsed["start_lat"],
+			parsed["start_lon"],
+			parsed["stop_lat"],
+			parsed["stop_lon"],
+		)
+		duration_hours = calculate_duration_hours(parsed["start_ts"], parsed["stop_ts"])
+		average_speed_kmh = calculate_average_speed_kmh(total_distance_km, duration_hours)
+		steps_per_km = calculate_steps_per_km(parsed["step_count"], total_distance_km)
 
-        rejection_reason = _walking_rejection_reason(
-            total_distance_km=total_distance_km,
-            average_speed_kmh=average_speed_kmh,
-            steps_per_km=steps_per_km,
-            step_count=parsed["step_count"],
-        )
+		rejection_reason = _walking_rejection_reason(
+			total_distance_km=total_distance_km,
+			average_speed_kmh=average_speed_kmh,
+			steps_per_km=steps_per_km,
+			step_count=parsed["step_count"],
+		)
 
-        if rejection_reason:
-            return _json_response(
-                {
-                    "status": "rejected",
-                    "reason": rejection_reason,
-                    "distance": round(total_distance_km, 4),
-                    "average_speed_kmh": round(average_speed_kmh, 2),
-                    "steps_per_km": round(steps_per_km, 2) if steps_per_km is not None else None,
-                }
-            )
+		if rejection_reason:
+			return _json_response(
+				{
+					"status": "rejected",
+					"reason": rejection_reason,
+					"distance": round(total_distance_km, 4),
+					"average_speed_kmh": round(average_speed_kmh, 2),
+					"steps_per_km": round(steps_per_km, 2) if steps_per_km is not None else None,
+				}
+			)
 
-        category = "walking"
-        co2_saved_kg = total_distance_km * CO2_BASELINE_KG_PER_KM
-        points_earned = int(co2_saved_kg * POINTS_PER_KG_CO2)
+		category = "walking"
+		co2_saved_kg = total_distance_km * CO2_BASELINE_KG_PER_KM
+		points_earned = int(co2_saved_kg * POINTS_PER_KG_CO2)
 
-        user_totals = upsert_user_impact(
-            company_id=parsed["company_id"],
-            user_id=parsed["user_id"],
-            points_delta=points_earned,
-            co2_delta_kg=co2_saved_kg,
-        )
+		user_totals = upsert_user_impact(
+			company_id=parsed["company_id"],
+			user_id=parsed["user_id"],
+			points_delta=points_earned,
+			co2_delta_kg=co2_saved_kg,
+		)
 
-        trip_log_id = create_trip_log(
-            {
-                "user_id": parsed["user_id"],
-                "company_id": parsed["company_id"],
-                "category": category,
-                "status": "validated",
-                "startLoc": {
-                    "latitude": parsed["start_lat"],
-                    "longitude": parsed["start_lon"],
-                    "timestamp": parsed["start_ts"],
-                },
-                "stopLoc": {
-                    "latitude": parsed["stop_lat"],
-                    "longitude": parsed["stop_lon"],
-                    "timestamp": parsed["stop_ts"],
-                },
-                "stepCount": parsed["step_count"],
-                "isMocked": parsed["is_mocked"],
-                "distance_km": total_distance_km,
-                "duration_hours": duration_hours,
-                "average_speed_kmh": average_speed_kmh,
-                "steps_per_km": steps_per_km,
-                "co2_saved_kg": co2_saved_kg,
-                "points_earned": points_earned,
-            }
-        )
+		trip_log_id = create_trip_log(
+			{
+				"user_id": parsed["user_id"],
+				"company_id": parsed["company_id"],
+				"category": category,
+				"status": "validated",
+				"distance_km": total_distance_km,
+				"duration_hours": duration_hours,
+				"average_speed_kmh": average_speed_kmh,
+				"steps_per_km": steps_per_km,
+				"co2_saved_kg": co2_saved_kg,
+				"points_earned": points_earned,
+				"isMocked": parsed["is_mocked"],
+				"stepCount": parsed["step_count"],
+			}
+		)
 
-        return _json_response(
-            {
-                "status": "validated",
-                "category": category,
-                "distance": round(total_distance_km, 4),
-                "co2_saved": round(co2_saved_kg, 6),
-                "points": points_earned,
-                "trip_log_id": trip_log_id,
-                "user_totals": user_totals,
-            }
-        )
+		return _json_response(
+			{
+				"status": "validated",
+				"category": category,
+				"distance": round(total_distance_km, 4),
+				"co2_saved": round(co2_saved_kg, 6),
+				"points": points_earned,
+				"trip_log_id": trip_log_id,
+				"user_totals": user_totals,
+			}
+		)
 
-    except ValueError as exc:
-        return _json_response(
-            {"status": "error", "reason": str(exc)},
-            status_code=400,
-        )
-    except Exception:
-        return _json_response(
-            {
-                "status": "error",
-                "reason": "Internal server error while validating trip.",
-            },
-            status_code=500,
-        )
+	except ValueError as exc:
+		return _json_response(
+			{"status": "error", "reason": str(exc)},
+			status_code=400,
+		)
+	except Exception:
+		return _json_response(
+			{
+				"status": "error",
+				"reason": "Internal server error while validating trip.",
+			},
+			status_code=500,
+		)
+
