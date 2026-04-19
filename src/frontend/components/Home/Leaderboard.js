@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
+import { View, Text, ActivityIndicator, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
 import { useAuthContext } from '../../../context/AuthContext';
 import { friendsService } from '../../../api/Friends/friendService';
 import { userService } from '../../../api/User/userService';
 import styles, { getTopThreeAvatarStyle } from './Styles/LeaderboardStyles';
 
 const Leaderboard = () => {
-  const navigation = useNavigation();
   const { user } = useAuthContext();
   
   const [leaderboardData, setLeaderboardData] = useState([]);
@@ -124,11 +122,7 @@ const Leaderboard = () => {
 
   if (leaderboardData.length === 0) {
     return (
-      <TouchableOpacity 
-        style={styles.card}
-        onPress={() => navigation.navigate('Friends')}
-        activeOpacity={0.8}
-      >
+      <View style={styles.card}>
         <View style={styles.headerRow}>
           <Text style={styles.icon}>🏆</Text>
           <Text style={styles.title}>Top Eco Warriors</Text>
@@ -136,18 +130,14 @@ const Leaderboard = () => {
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyIcon}>👥</Text>
           <Text style={styles.emptyText}>Add friends to see the leaderboard!</Text>
-          <Text style={styles.emptySubtext}>Tap here to add friends</Text>
+          <Text style={styles.emptySubtext}>Build your eco squad to get started</Text>
         </View>
-      </TouchableOpacity>
+      </View>
     );
   }
 
   return (
-    <TouchableOpacity 
-      style={styles.card}
-      onPress={() => navigation.navigate('Friends')}
-      activeOpacity={0.8}
-    >
+    <View style={styles.card}>
       <View style={styles.headerRow}>
         <Text style={styles.icon}>🏆</Text>
         <Text style={styles.title}>Top Eco Warriors</Text>
@@ -273,7 +263,7 @@ const Leaderboard = () => {
           </Text>
         </View>
       )}
-    </TouchableOpacity>
+    </View>
   );
 };
 
