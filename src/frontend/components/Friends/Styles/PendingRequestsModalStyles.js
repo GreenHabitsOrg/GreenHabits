@@ -21,11 +21,6 @@ const styles = StyleSheet.create({
     width: '90%',
     maxWidth: 450,
     maxHeight: '85%',
-    elevation: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
   },
   modalEmoji: {
     fontSize: 56,
@@ -104,11 +99,6 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 14,
     alignItems: 'center',
-    shadowColor: colors.darkgreen,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 5,
   },
   closeButtonText: {
     color: '#fff',

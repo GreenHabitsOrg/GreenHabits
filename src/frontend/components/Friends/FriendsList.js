@@ -1,14 +1,33 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import AddFriendModal from './AddFriendModal';
 import PendingRequestsModal from './PendingRequestsModal';
 import FriendItem from './FriendItem';
+import FriendDetailsModal from './FriendDetailsModal';
 import FriendsListHeader from './FriendsListHeader';
+import { friendRequestService } from '../../../api/Friends/friendRequestService';
 import styles from './Styles/FriendsListStyles';
 
 const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => {
   const [isAddFriendModalVisible, setIsAddFriendModalVisible] = useState(false);
   const [isPendingRequestsModalVisible, setIsPendingRequestsModalVisible] = useState(false);
+  const [isFriendDetailsVisible, setIsFriendDetailsVisible] = useState(false);
+  const [selectedFriend, setSelectedFriend] = useState(null);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+
+  useEffect(() => {
+    loadPendingRequestsCount();
+  }, []);
+
+  const loadPendingRequestsCount = async () => {
+    try {
+      const receivedRequests = await friendRequestService.getReceivedRequests();
+      setPendingRequestsCount(receivedRequests.length);
+    } catch (error) {
+      console.error('Error loading pending requests count:', error);
+      setPendingRequestsCount(0);
+    }
+  };
 
   const handleAddFriend = () => {
     // Reîncarcă după ce adaugi (opțional, pentru a actualiza badge-ul de requests)
@@ -22,6 +41,28 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
     if (onAcceptFriend) {
       await onAcceptFriend();
     }
+    await loadPendingRequestsCount();
+  };
+
+  const handleClosePendingRequestsModal = async () => {
+    setIsPendingRequestsModalVisible(false);
+    await loadPendingRequestsCount();
+  };
+
+  const handleOpenFriendDetails = (friend) => {
+    setSelectedFriend(friend);
+    setIsFriendDetailsVisible(true);
+  };
+
+  const handleCloseFriendDetails = () => {
+    setIsFriendDetailsVisible(false);
+    setSelectedFriend(null);
+  };
+
+  const handleRemoveSelectedFriend = async () => {
+    if (!selectedFriend || !onRemoveFriend) return;
+    await onRemoveFriend(selectedFriend.id);
+    handleCloseFriendDetails();
   };
 
   return (
@@ -29,6 +70,7 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
       <FriendsListHeader
         onAddFriend={() => setIsAddFriendModalVisible(true)}
         onShowRequests={() => setIsPendingRequestsModalVisible(true)}
+        pendingRequestsCount={pendingRequestsCount}
       />
 
       <View style={styles.friendsCard}>
@@ -47,13 +89,21 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
             friends.map((friend) => (
               <FriendItem
                 key={friend.id}
-                friendId={friend.id}
                 username={friend.username}
                 photoURL={friend.photoURL}
                 tasks={friend.stats?.completedHabits || 0}
                 co2={`${friend.stats?.carbonSaved || 0}kg`}
                 streak={friend.stats?.currentStreak || 0}
-                onRemove={onRemoveFriend}
+                onPress={() =>
+                  handleOpenFriendDetails({
+                    id: friend.id,
+                    username: friend.username,
+                    photoURL: friend.photoURL,
+                    tasks: friend.stats?.completedHabits || 0,
+                    co2: `${friend.stats?.carbonSaved || 0}kg`,
+                    streak: friend.stats?.currentStreak || 0
+                  })
+                }
               />
             ))
           )}
@@ -68,8 +118,16 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
 
       <PendingRequestsModal
         visible={isPendingRequestsModalVisible}
-        onClose={() => setIsPendingRequestsModalVisible(false)}
+        onClose={handleClosePendingRequestsModal}
         onAcceptFriend={handleAcceptFriend}
+        onRequestsUpdated={setPendingRequestsCount}
+      />
+
+      <FriendDetailsModal
+        visible={isFriendDetailsVisible}
+        friend={selectedFriend}
+        onClose={handleCloseFriendDetails}
+        onRemoveFriend={handleRemoveSelectedFriend}
       />
     </View>
   );

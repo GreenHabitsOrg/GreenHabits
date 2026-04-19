@@ -20,11 +20,6 @@ const styles = StyleSheet.create({
     padding: 28,
     width: '85%',
     maxWidth: 400,
-    elevation: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
     alignItems: 'center',
   },
   modalEmoji: {
@@ -74,8 +69,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.darkgreen,
   },
-  addButton: {
+  addButtonContainer: {
     flex: 1,
+  },
+  addButton: {
+    width: '100%',
     borderRadius: 16,
     paddingVertical: 14,
     alignItems: 'center',

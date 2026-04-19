@@ -9,11 +9,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 12,
     marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
     borderWidth: 1,
     borderColor: 'rgba(197, 217, 208, 0.3)',
   },
@@ -65,19 +60,11 @@ const styles = StyleSheet.create({
     color: colors.darkgreen,
     fontWeight: '600',
   },
-  removeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(211, 47, 47, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
+  chevron: {
+    fontSize: 30,
+    color: '#7A8B82',
+    fontWeight: '500',
     marginLeft: 8,
-  },
-  removeIcon: {
-    fontSize: 24,
-    color: '#D32F2F',
-    fontWeight: '700',
   },
 });
 
