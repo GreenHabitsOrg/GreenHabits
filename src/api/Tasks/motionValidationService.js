@@ -1,31 +1,29 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase_config/firebase';
-import { FIREBASE_PROJECT_ID, MOTION_VALIDATION_FUNCTION_URL } from '@env';
+import {
+  normalizeMotionValidationPayload,
+  submitMotionValidationJob,
+} from './motionTaskSubmissionService';
 
 const MOTION_QUEUE_STORAGE_KEY = 'motion_validation_queue_v1';
 const DEFAULT_JOB_TIMEOUT_MS = 120000;
-const VALIDATION_COLLECTION = 'ValidationJob';
-
-function getFunctionUrl() {
-  if (MOTION_VALIDATION_FUNCTION_URL) {
-    return MOTION_VALIDATION_FUNCTION_URL;
-  }
-
-  if (!FIREBASE_PROJECT_ID) {
-    throw new Error('Missing Firebase project configuration for motion validation endpoint.');
-  }
-
-  return `https://us-central1-${FIREBASE_PROJECT_ID}.cloudfunctions.net/validate_walking_task_http`;
-}
+const VALIDATION_COLLECTION = 'validation_jobs';
+const NON_TERMINAL_STATUSES = new Set(['pending', 'validating']);
+const TERMINAL_STATUSES = new Set(['validated', 'rejected', 'error']);
 
 function isLikelyNetworkError(error) {
   if (!error) {
     return false;
   }
 
+  if (error.code === 'network_error') {
+    return true;
+  }
+
   const message = String(error.message || '').toLowerCase();
   return (
+    message.includes('no network connection') ||
     message.includes('network request failed') ||
     message.includes('failed to fetch') ||
     message.includes('networkerror') ||
@@ -58,27 +56,7 @@ async function enqueuePayload(payload) {
 }
 
 async function submitPayload(payload) {
-  const response = await fetch(getFunctionUrl(), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-
-  let data = null;
-  try {
-    data = await response.json();
-  } catch {
-    data = null;
-  }
-
-  if (!response.ok) {
-    const reason = data?.reason || data?.error || `Validation request failed (${response.status}).`;
-    throw new Error(reason);
-  }
-
-  return data || { status: 'pending' };
+  return submitMotionValidationJob(payload);
 }
 
 async function flushQueue() {
@@ -104,21 +82,77 @@ async function flushQueue() {
 
 function normalizeSubmitResponse(data) {
   return {
-    status: data?.status || 'pending',
+    status: data?.status || 'accepted',
     jobId: data?.jobId || data?.jobID || null,
-    reason: data?.reason || null,
+    reason: data?.reason || data?.raw?.reason || null,
     points: data?.points || 0,
     co2_saved: data?.co2_saved || 0,
     raw: data || {},
   };
 }
 
+function getNormalizedStatus(status) {
+  if (typeof status !== 'string') {
+    return 'pending';
+  }
+
+  const normalized = status.trim().toLowerCase();
+  return normalized || 'pending';
+}
+
+function normalizeValidationJobUpdate(jobId, data) {
+  const status = getNormalizedStatus(data?.status);
+
+  return {
+    jobId,
+    status,
+    pointsEarned: data?.pointsEarned ?? data?.points ?? 0,
+    co2SavedKg: data?.co2SavedKg ?? data?.co2_saved ?? 0,
+    distanceKm: data?.distanceKm ?? null,
+    rejectionReason: data?.rejectionReason ?? data?.reason ?? null,
+    errorCode: data?.errorCode ?? null,
+    errorMessageSafe: data?.errorMessageSafe ?? null,
+    raw: data || {},
+  };
+}
+
+function createTimeoutUpdate(jobId) {
+  return {
+    jobId,
+    status: 'error',
+    pointsEarned: 0,
+    co2SavedKg: 0,
+    distanceKm: null,
+    rejectionReason: null,
+    errorCode: 'timeout',
+    errorMessageSafe: 'Validation timed out. Please try again.',
+    raw: { timeout: true },
+  };
+}
+
+function createListenerErrorUpdate(jobId, error) {
+  return {
+    jobId,
+    status: 'error',
+    pointsEarned: 0,
+    co2SavedKg: 0,
+    distanceKm: null,
+    rejectionReason: null,
+    errorCode: 'listener_error',
+    errorMessageSafe: 'Realtime connection failed. Please try again.',
+    raw: {
+      listenerError: error?.message || String(error || 'unknown_error'),
+    },
+  };
+}
+
 export const motionValidationService = {
   async submitValidation(payload) {
+    const normalizedPayload = normalizeMotionValidationPayload(payload);
     await flushQueue();
 
     try {
-      const responseData = await submitPayload(payload);
+      const responseData = await submitPayload(normalizedPayload);
       return {
         queued: false,
         ...normalizeSubmitResponse(responseData),
@@ -128,7 +162,7 @@ export const motionValidationService = {
         throw error;
       }
 
-      await enqueuePayload(payload);
+      await enqueuePayload(normalizedPayload);
       return {
         queued: true,
         status: 'queued',
@@ -138,63 +172,125 @@ export const motionValidationService = {
     }
   },
 
+  subscribeToValidationJob(jobId, onStatusChange, options = {}) {
+    if (typeof jobId !== 'string' || !jobId.trim()) {
+      throw new Error('A valid jobId is required to subscribe to validation updates.');
+    }
+
+    if (typeof onStatusChange !== 'function') {
+      throw new Error('onStatusChange callback is required.');
+    }
+
+    const timeoutMs =
+      Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+        ? options.timeoutMs
+        : DEFAULT_JOB_TIMEOUT_MS;
+
+    let isActive = true;
+    let timeoutId = null;
+    let unsubscribeSnapshot = () => {};
+
+    const cleanup = () => {
+      if (!isActive) {
+        return;
+      }
+
+      isActive = false;
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+      unsubscribeSnapshot();
+    };
+
+    const emitUpdate = (update) => {
+      if (!isActive) {
+        return;
+      }
+
+      try {
+        onStatusChange(update);
+      } catch (callbackError) {
+        console.error('Validation status callback failed:', callbackError);
+      }
+
+      if (TERMINAL_STATUSES.has(update.status)) {
+        cleanup();
+      }
+    };
+
+    timeoutId = setTimeout(() => {
+      emitUpdate(createTimeoutUpdate(jobId));
+      cleanup();
+    }, timeoutMs);
+
+    const ref = doc(db, VALIDATION_COLLECTION, jobId);
+    unsubscribeSnapshot = onSnapshot(
+      ref,
+      (snapshot) => {
+        if (!isActive || !snapshot.exists()) {
+          return;
+        }
+
+        const update = normalizeValidationJobUpdate(jobId, snapshot.data());
+        emitUpdate(update);
+      },
+      (error) => {
+        emitUpdate(createListenerErrorUpdate(jobId, error));
+        cleanup();
+      }
+    );
+
+    return cleanup;
+  },
+
   awaitValidationJob(jobId, timeoutMs = DEFAULT_JOB_TIMEOUT_MS) {
     return new Promise((resolve, reject) => {
       let settled = false;
 
-      const cleanupAndResolve = (value) => {
+      const settleResolve = (value) => {
         if (settled) {
           return;
         }
-
         settled = true;
-        clearTimeout(timeoutId);
-        unsubscribe();
         resolve(value);
       };
 
-      const cleanupAndReject = (error) => {
+      const settleReject = (error) => {
         if (settled) {
           return;
         }
-
         settled = true;
-        clearTimeout(timeoutId);
-        unsubscribe();
         reject(error);
       };
 
-      const timeoutId = setTimeout(() => {
-        cleanupAndReject(new Error('Validation timed out. Please try again.'));
-      }, timeoutMs);
+      try {
+        this.subscribeToValidationJob(
+          jobId,
+          (update) => {
+            if (NON_TERMINAL_STATUSES.has(update.status)) {
+              return;
+            }
 
-      const ref = doc(db, VALIDATION_COLLECTION, jobId);
-      const unsubscribe = onSnapshot(
-        ref,
-        (snapshot) => {
-          if (!snapshot.exists()) {
-            return;
-          }
+            if (update.status === 'error') {
+              settleReject(new Error(update.errorMessageSafe || 'Validation failed.'));
+              return;
+            }
 
-          const data = snapshot.data();
-          const status = data?.status || 'pending';
-          if (status === 'pending') {
-            return;
-          }
-
-          cleanupAndResolve({
-            jobId,
-            status,
-            reason: data?.reason || null,
-            points: data?.points || 0,
-            co2_saved: data?.co2_saved || 0,
-            raw: data,
-          });
-        },
-        (error) => {
-          cleanupAndReject(error);
-        }
-      );
+            settleResolve({
+              jobId: update.jobId,
+              status: update.status,
+              reason: update.rejectionReason,
+              points: update.pointsEarned,
+              co2_saved: update.co2SavedKg,
+              raw: update.raw,
+            });
+          },
+          { timeoutMs }
+        );
+      } catch (error) {
+        settleReject(error);
+      }
     });
   },
 };

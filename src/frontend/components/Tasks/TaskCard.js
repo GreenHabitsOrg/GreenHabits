@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, Pressable, ActivityIndicator, Alert, Modal } from 'react-native';
 import * as Location from 'expo-location';
 import { Pedometer } from 'expo-sensors';
 import TaskInfoModal from './TaskInfoModal';
@@ -14,25 +14,45 @@ const LOCATION_UPDATE_METERS = 5;
 const PERMISSION_RECHECK_MS = 60000;
 const MIN_ROUTE_POINTS = 2;
 const FALLBACK_COMPANY_ID = 'greenhabits';
+const MOTION_LISTENER_TIMEOUT_MS = 120000;
 
-export default function TaskCard({ category, title, description, points, emoji, taskId, co2, study, onTaskCompleted }) {
+export default function TaskCard({ category, title, description, points, emoji, taskId, co2, study, taskType, onTaskCompleted }) {
   const [showInfo, setShowInfo] = useState(false);
   const [isTracking, setIsTracking] = useState(false);
   const [validating, setValidating] = useState(false);
+  const [validationStatus, setValidationStatus] = useState('idle');
+  const [validationMessage, setValidationMessage] = useState('');
+  const [validationError, setValidationError] = useState('');
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successResult, setSuccessResult] = useState(null);
   const [stepCount, setStepCount] = useState(0);
   const [collectedPoints, setCollectedPoints] = useState(0);
 
   const locationSubscriptionRef = useRef(null);
   const pedometerSubscriptionRef = useRef(null);
   const permissionIntervalRef = useRef(null);
+  const validationUnsubscribeRef = useRef(null);
+  const activeJobIdRef = useRef(null);
+  const completionLoggedRef = useRef(false);
   const routePointsRef = useRef([]);
   const mockDetectedRef = useRef(false);
+
+  const normalizedTaskType = typeof taskType === 'string' ? taskType.trim().toLowerCase() : '';
+  const isMotionTask = normalizedTaskType === 'motion';
 
   useEffect(() => {
     return () => {
       cleanupTracking();
+      cleanupValidationListener();
     };
   }, []);
+
+  const clearCollectedMotionData = () => {
+    routePointsRef.current = [];
+    mockDetectedRef.current = false;
+    setCollectedPoints(0);
+    setStepCount(0);
+  };
 
   const cleanupTracking = () => {
     if (locationSubscriptionRef.current) {
@@ -51,6 +71,42 @@ export default function TaskCard({ category, title, description, points, emoji, 
     }
   };
 
+  const cleanupValidationListener = () => {
+    if (typeof validationUnsubscribeRef.current === 'function') {
+      validationUnsubscribeRef.current();
+    }
+    validationUnsubscribeRef.current = null;
+    activeJobIdRef.current = null;
+  };
+
+  const showValidationFailure = (message) => {
+    const safeMessage = message || 'Trip was not validated.';
+    setValidationError(safeMessage);
+    setValidationMessage(safeMessage);
+    Alert.alert('Validation Failed', safeMessage);
+  };
+
+  const openSuccessModal = (result) => {
+    setSuccessResult(result);
+    setShowSuccessModal(true);
+  };
+
+  const getStatusMessage = (status) => {
+    if (status === 'submitting' || status === 'pending') {
+      return 'Sending data...';
+    }
+
+    if (status === 'validating') {
+      return 'Analyzing your walk...';
+    }
+
+    if (status === 'queued') {
+      return 'Saved offline. We will retry automatically when you are back online.';
+    }
+
+    return '';
+  };
+
   const splitRouteInArrays = (routePoints) => {
     const middle = Math.ceil(routePoints.length / 2);
     const startArray = routePoints.slice(0, middle);
@@ -63,13 +119,48 @@ export default function TaskCard({ category, title, description, points, emoji, 
     return { startArray, stopArray };
   };
 
+  const isPermissionGranted = (permissionResult) => {
+    return permissionResult?.granted === true || permissionResult?.status === 'granted';
+  };
+
+  const hasPedometerPermission = async () => {
+    if (typeof Pedometer.getPermissionsAsync !== 'function') {
+      return true;
+    }
+
+    const currentPermission = await Pedometer.getPermissionsAsync();
+    return isPermissionGranted(currentPermission);
+  };
+
+  const ensurePedometerPermission = async () => {
+    if (typeof Pedometer.requestPermissionsAsync !== 'function') {
+      return true;
+    }
+
+    if (typeof Pedometer.getPermissionsAsync === 'function') {
+      const currentPermission = await Pedometer.getPermissionsAsync();
+      if (isPermissionGranted(currentPermission)) {
+        return true;
+      }
+
+      if (currentPermission?.canAskAgain === false) {
+        return false;
+      }
+    }
+
+    const requestedPermission = await Pedometer.requestPermissionsAsync();
+    return isPermissionGranted(requestedPermission);
+  };
+
   const checkMidTaskPermissions = async () => {
     const locationPermission = await Location.getForegroundPermissionsAsync();
     const pedometerAvailable = await Pedometer.isAvailableAsync();
+    const pedometerPermissionGranted = await hasPedometerPermission();
 
-    if (locationPermission.status !== 'granted' || !pedometerAvailable) {
+    if (!isPermissionGranted(locationPermission) || !pedometerAvailable || !pedometerPermissionGranted) {
       cleanupTracking();
       setIsTracking(false);
+      setValidationStatus('idle');
       Alert.alert('Tracking Stopped', 'Permissions were revoked during tracking. Start again to continue.');
       return false;
     }
@@ -86,7 +177,7 @@ export default function TaskCard({ category, title, description, points, emoji, 
 
     try {
       const locationPermission = await Location.requestForegroundPermissionsAsync();
-      if (locationPermission.status !== 'granted') {
+      if (!isPermissionGranted(locationPermission)) {
         Alert.alert('Permission Required', 'Location permission is required for motion validation.');
         return;
       }
@@ -97,18 +188,19 @@ export default function TaskCard({ category, title, description, points, emoji, 
         return;
       }
 
-      if (typeof Pedometer.requestPermissionsAsync === 'function') {
-        const pedometerPermission = await Pedometer.requestPermissionsAsync();
-        if (pedometerPermission.status !== 'granted') {
-          Alert.alert('Permission Required', 'Motion permission is required for step tracking.');
-          return;
-        }
+      const pedometerPermissionGranted = await ensurePedometerPermission();
+      if (!pedometerPermissionGranted) {
+        Alert.alert('Permission Required', 'Motion permission is required for step tracking.');
+        return;
       }
 
       routePointsRef.current = [];
       mockDetectedRef.current = false;
       setCollectedPoints(0);
       setStepCount(0);
+      setValidationError('');
+      setValidationMessage('');
+      setValidationStatus('tracking');
 
       locationSubscriptionRef.current = await Location.watchPositionAsync(
         {
@@ -148,6 +240,106 @@ export default function TaskCard({ category, title, description, points, emoji, 
     }
   };
 
+  const completeNonMotionTask = async () => {
+    const user = auth.currentUser;
+    if (!user) {
+      Alert.alert('Error', 'You must be logged in to complete tasks');
+      return;
+    }
+
+    setValidating(true);
+    setValidationStatus('submitting');
+    setValidationMessage('Completing task...');
+    setValidationError('');
+
+    try {
+      await statsService.logTaskCompletion(user.uid, taskId);
+
+      if (onTaskCompleted) {
+        onTaskCompleted();
+      }
+
+      setValidationStatus('validated');
+      setValidationMessage('');
+      openSuccessModal({
+        isMotion: false,
+        earnedPoints: points || 0,
+        savedCo2Kg: co2 || 0,
+        distanceKm: null,
+      });
+    } catch (error) {
+      console.error('Error completing non-motion task:', error);
+      setValidationStatus('error');
+      showValidationFailure('Failed to complete task. Please try again.');
+    } finally {
+      setValidating(false);
+    }
+  };
+
+  const startValidationListener = (jobId, userId) => {
+    cleanupValidationListener();
+    activeJobIdRef.current = jobId;
+
+    validationUnsubscribeRef.current = motionValidationService.subscribeToValidationJob(
+      jobId,
+      async (update) => {
+        const status = update.status;
+
+        if (status === 'pending' || status === 'validating') {
+          setValidationStatus(status);
+          setValidationMessage(getStatusMessage(status));
+          return;
+        }
+
+        cleanupValidationListener();
+        setValidating(false);
+
+        if (status === 'validated') {
+          setValidationStatus('validated');
+          setValidationMessage('');
+          setValidationError('');
+
+          const earnedPoints = update.pointsEarned || points || 0;
+          const savedCo2Kg = update.co2SavedKg || co2 || 0;
+          const distanceKm = typeof update.distanceKm === 'number' ? update.distanceKm : null;
+
+          if (!completionLoggedRef.current) {
+            completionLoggedRef.current = true;
+            try {
+              await statsService.logTaskCompletion(userId, taskId);
+              if (onTaskCompleted) {
+                onTaskCompleted();
+              }
+            } catch (error) {
+              console.error('Error logging validated motion task completion:', error);
+            }
+          }
+
+          openSuccessModal({
+            isMotion: true,
+            earnedPoints,
+            savedCo2Kg,
+            distanceKm,
+          });
+          clearCollectedMotionData();
+          return;
+        }
+
+        if (status === 'rejected') {
+          setValidationStatus('rejected');
+          showValidationFailure(update.rejectionReason || 'Trip was not validated.');
+          clearCollectedMotionData();
+          return;
+        }
+
+        setValidationStatus('error');
+        showValidationFailure(update.errorMessageSafe || 'Validation failed. Please try again.');
+        clearCollectedMotionData();
+      },
+      { timeoutMs: MOTION_LISTENER_TIMEOUT_MS }
+    );
+  };
+
   const stopTrackingAndValidate = async () => {
     const user = auth.currentUser;
     if (!user) {
@@ -167,6 +359,11 @@ export default function TaskCard({ category, title, description, points, emoji, 
     const { startArray, stopArray } = splitRouteInArrays(routePoints);
 
     setValidating(true);
+    setValidationStatus('submitting');
+    setValidationMessage(getStatusMessage('submitting'));
+    setValidationError('');
+    completionLoggedRef.current = false;
+
     try {
       const userProfile = await userService.getUserProfile(user.uid);
       const companyId = userProfile?.businessId || FALLBACK_COMPANY_ID;
@@ -175,59 +372,45 @@ export default function TaskCard({ category, title, description, points, emoji, 
         userId: user.uid,
         companyId,
         taskId,
-        startArray,
-        stopArray,
+        taskType: 'motion',
+        gpsStartArray: startArray,
+        gpsStopArray: stopArray,
         stepCount,
         isMocked: mockDetectedRef.current,
       });
 
+      clearCollectedMotionData();
+
       if (submitResult.queued) {
+        setValidating(false);
+        setValidationStatus('queued');
+        setValidationMessage(getStatusMessage('queued'));
         Alert.alert('Queued Offline', 'No connection. Your validation request was saved and will retry automatically.');
         return;
       }
 
-      let validationResult = submitResult;
-      if (submitResult.jobId) {
-        validationResult = await motionValidationService.awaitValidationJob(submitResult.jobId);
+      if (!submitResult.jobId) {
+        throw new Error('Validation request failed: missing jobId.');
       }
 
-      if (validationResult.status !== 'validated') {
-        Alert.alert('Validation Failed', validationResult.reason || 'Trip was not validated.');
-        return;
-      }
-
-      await statsService.logTaskCompletion(user.uid, taskId);
-
-      const earnedPoints = validationResult.points || points || 0;
-      const savedCo2 = validationResult.co2_saved || co2 || 0;
-
-      Alert.alert(
-        'Success! 🎉',
-        `Task validated!\n+${earnedPoints} points earned\n${savedCo2 ? `${savedCo2} kg CO₂ saved` : ''}`,
-        [{ text: 'OK' }]
-      );
-
-      if (onTaskCompleted) {
-        onTaskCompleted();
-      }
+      startValidationListener(submitResult.jobId, user.uid);
     } catch (error) {
       console.error('Error in motion validation flow:', error);
-      Alert.alert(
-        'Error',
-        'Failed to validate motion task. Please try again.',
-        [{ text: 'OK' }]
-      );
-    } finally {
+      cleanupValidationListener();
       setValidating(false);
-      routePointsRef.current = [];
-      mockDetectedRef.current = false;
-      setCollectedPoints(0);
-      setStepCount(0);
+      setValidationStatus('error');
+      showValidationFailure(error?.userMessage || error?.message || 'Failed to validate motion task. Please try again.');
+      clearCollectedMotionData();
     }
   };
 
   const handleActionPress = async () => {
     if (validating) {
+      return;
+    }
+
+    if (!isMotionTask) {
+      await completeNonMotionTask();
       return;
     }
 
@@ -267,6 +450,16 @@ export default function TaskCard({ category, title, description, points, emoji, 
             {isTracking && (
               <Text style={styles.trackingMetaText}>📍 {collectedPoints} gps • 👣 {stepCount} steps</Text>
             )}
+            {!!validationMessage && (
+              <Text
+                style={[
+                  styles.validationStatusText,
+                  (validationStatus === 'error' || validationStatus === 'rejected') && styles.validationStatusTextError,
+                ]}
+              >
+                {validationMessage}
+              </Text>
+            )}
           </View>
 
           <View style={styles.actionButtons}>
@@ -290,12 +483,39 @@ export default function TaskCard({ category, title, description, points, emoji, 
               {validating ? (
                 <ActivityIndicator size="small" color="#F5EFE6" />
               ) : (
-                <Text style={styles.validateText}>{isTracking ? 'Stop & Validate' : 'Start Walk'}</Text>
+                <Text style={styles.validateText}>
+                  {isMotionTask ? (isTracking ? 'Stop & Validate' : 'Start Walk') : 'Complete'}
+                </Text>
               )}
             </Pressable>
           </View>
         </View>
       </View>
+
+      <Modal
+        visible={showSuccessModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowSuccessModal(false)}
+      >
+        <View style={styles.successModalOverlay}>
+          <View style={styles.successModalCard}>
+            <Text style={styles.successTitle}>
+              {successResult?.isMotion ? 'Walk Validated' : 'Task Completed'}
+            </Text>
+            <Text style={styles.successPrimaryValue}>+{successResult?.earnedPoints || 0} points</Text>
+            {!!successResult?.savedCo2Kg && (
+              <Text style={styles.successSecondaryValue}>{successResult.savedCo2Kg} kg CO₂ saved</Text>
+            )}
+            {typeof successResult?.distanceKm === 'number' && (
+              <Text style={styles.successSecondaryValue}>Distance: {successResult.distanceKm.toFixed(2)} km</Text>
+            )}
+            <Pressable style={styles.successActionButton} onPress={() => setShowSuccessModal(false)}>
+              <Text style={styles.successActionText}>Awesome</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <TaskInfoModal 
         visible={showInfo}
