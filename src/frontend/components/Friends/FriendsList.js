@@ -1,14 +1,30 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import AddFriendModal from './AddFriendModal';
 import PendingRequestsModal from './PendingRequestsModal';
 import FriendItem from './FriendItem';
 import FriendsListHeader from './FriendsListHeader';
+import { friendRequestService } from '../../../api/Friends/friendRequestService';
 import styles from './Styles/FriendsListStyles';
 
 const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => {
   const [isAddFriendModalVisible, setIsAddFriendModalVisible] = useState(false);
   const [isPendingRequestsModalVisible, setIsPendingRequestsModalVisible] = useState(false);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+
+  useEffect(() => {
+    loadPendingRequestsCount();
+  }, []);
+
+  const loadPendingRequestsCount = async () => {
+    try {
+      const receivedRequests = await friendRequestService.getReceivedRequests();
+      setPendingRequestsCount(receivedRequests.length);
+    } catch (error) {
+      console.error('Error loading pending requests count:', error);
+      setPendingRequestsCount(0);
+    }
+  };
 
   const handleAddFriend = () => {
     // Reîncarcă după ce adaugi (opțional, pentru a actualiza badge-ul de requests)
@@ -22,6 +38,12 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
     if (onAcceptFriend) {
       await onAcceptFriend();
     }
+    await loadPendingRequestsCount();
+  };
+
+  const handleClosePendingRequestsModal = async () => {
+    setIsPendingRequestsModalVisible(false);
+    await loadPendingRequestsCount();
   };
 
   return (
@@ -29,6 +51,7 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
       <FriendsListHeader
         onAddFriend={() => setIsAddFriendModalVisible(true)}
         onShowRequests={() => setIsPendingRequestsModalVisible(true)}
+        pendingRequestsCount={pendingRequestsCount}
       />
 
       <View style={styles.friendsCard}>
@@ -68,8 +91,9 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
 
       <PendingRequestsModal
         visible={isPendingRequestsModalVisible}
-        onClose={() => setIsPendingRequestsModalVisible(false)}
+        onClose={handleClosePendingRequestsModal}
         onAcceptFriend={handleAcceptFriend}
+        onRequestsUpdated={setPendingRequestsCount}
       />
     </View>
   );

@@ -6,7 +6,7 @@ import RequestItem from './RequestItem';
 import { friendRequestService } from '../../../api/Friends/friendRequestService';
 import styles from './Styles/PendingRequestsModalStyles';
 
-const PendingRequestsModal = ({ visible, onClose, onAcceptFriend }) => {
+const PendingRequestsModal = ({ visible, onClose, onAcceptFriend, onRequestsUpdated }) => {
   const [receivedRequests, setReceivedRequests] = useState([]);
   const [sentRequests, setSentRequests] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -28,6 +28,9 @@ const PendingRequestsModal = ({ visible, onClose, onAcceptFriend }) => {
       ]);
       setReceivedRequests(received);
       setSentRequests(sent);
+      if (onRequestsUpdated) {
+        onRequestsUpdated(received.length);
+      }
     } catch (error) {
       console.error('Error loading requests:', error);
       Alert.alert('Error', 'Failed to load friend requests');

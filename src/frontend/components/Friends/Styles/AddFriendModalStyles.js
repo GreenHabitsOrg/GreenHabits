@@ -74,8 +74,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.darkgreen,
   },
-  addButton: {
+  addButtonContainer: {
     flex: 1,
+  },
+  addButton: {
+    width: '100%',
     borderRadius: 16,
     paddingVertical: 14,
     alignItems: 'center',

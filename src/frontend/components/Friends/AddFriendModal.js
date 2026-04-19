@@ -76,6 +76,7 @@ const AddFriendModal = ({ visible, onClose, onAddFriend }) => {
                 </TouchableOpacity>
                 
                 <TouchableOpacity 
+                  style={styles.addButtonContainer}
                   onPress={handleAddFriend}
                   disabled={!friendName.trim() || loading}
                 >
@@ -87,7 +88,7 @@ const AddFriendModal = ({ visible, onClose, onAddFriend }) => {
                       <ActivityIndicator size="small" color="#fff" />
                     ) : (
                       <Text style={[styles.addButtonText, (!friendName.trim() || loading) && styles.disabledText]}>
-                        Send Request ✨
+                        Send Request
                       </Text>
                     )}
                   </LinearGradient>
