@@ -41,16 +41,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   formCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.75)',
+    backgroundColor: '#FDF7ED',
     borderRadius: 28,
     padding: 28,
-    shadowColor: '#255938',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    elevation: 8,
     borderWidth: 1.5,
-    borderColor: 'rgba(197, 217, 208, 0.4)',
+    borderColor: '#DDE6DE',
   },
   errorContainer: {
     backgroundColor: '#FFE6E6',

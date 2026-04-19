@@ -25,9 +25,17 @@ function RootNavigator(){
           // --- ZONA PROTEJATĂ (Utilizator Logat) ---
           <>
             {/* Single main screen with swipeable navigation */}
-            <Stack.Screen name="Main" component={MainScreen} />
+            <Stack.Screen
+              name="Main"
+              component={MainScreen}
+              options={{ animation: 'none' }}
+            />
             {/* Redeem is a separate screen accessed from Tasks */}
-            <Stack.Screen name="Redeem" component={Redeem} />
+            <Stack.Screen
+              name="Redeem"
+              component={Redeem}
+              options={{ animation: 'none' }}
+            />
           </>
         ) : (
           // --- ZONA PUBLICĂ (Login/Register) ---

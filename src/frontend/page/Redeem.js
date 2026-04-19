@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from "react";
 import { 
   View, 
   Text, 
+  TouchableOpacity,
   ActivityIndicator, 
   Animated, 
   StatusBar, 
@@ -17,6 +18,7 @@ import RewardCard from "../components/Redeem/RedeemCard";
 import PopupRedeem from "../components/Redeem/PopupRedeem";
 import DetailsModal from "../components/Redeem/DetailsModal";
 import FilterSortControls from "../components/Redeem/FilterSortControls";
+import NavBar from "../components/Common/NavBar";
 import styles from "../components/Redeem/Styles/RedeemPageStyles";
 
 // ✅ IMPORT CORECT (Fără acolade, pentru că este export default)
@@ -25,6 +27,7 @@ import useRedeemState from "../components/Redeem/Hooks";
 const { width } = Dimensions.get('window');
 
 export default function Redeem({ navigation }) {
+  const TASKS_PAGE_INDEX = 2;
   const scrollY = new Animated.Value(0);
   const {
     selectedCategory,
@@ -49,6 +52,14 @@ export default function Redeem({ navigation }) {
   const [rewards, setRewards] = useState([]);
   const [categoryLabels, setCategoryLabels] = useState({});
   const [loading, setLoading] = useState(true);
+
+  const handleNavigateFromRedeem = (pageIndex) => {
+    navigation.navigate("Main", { targetPage: pageIndex });
+  };
+
+  const handleBackToTasks = () => {
+    handleNavigateFromRedeem(TASKS_PAGE_INDEX);
+  };
 
   // Fetch data
   useEffect(() => {
@@ -189,6 +200,29 @@ export default function Redeem({ navigation }) {
             Choose your reward from the options below
         </Text>
 
+        <View style={styles.backToTasksContainer}>
+          <View style={styles.backToTasksCard}>
+            <View style={styles.backToTasksIconContainer}>
+              <Text style={styles.backToTasksIcon}>✅</Text>
+            </View>
+
+            <View style={styles.backToTasksContent}>
+              <Text style={styles.backToTasksTitle}>Back to tasks?</Text>
+              <Text style={styles.backToTasksSubtitle}>
+                Return to Tasks and keep earning eco points.
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.backToTasksButton}
+              onPress={handleBackToTasks}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.backToTasksButtonText}>View</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* 3. CONTROALE FILTRARE */}
         <View style={styles.filterControlsContainer}>
             <FilterSortControls
@@ -238,6 +272,8 @@ export default function Redeem({ navigation }) {
           />
         )}
       </SafeAreaView>
+
+      <NavBar currentPage={2} onNavigate={handleNavigateFromRedeem} />
     </View>
   );
 }

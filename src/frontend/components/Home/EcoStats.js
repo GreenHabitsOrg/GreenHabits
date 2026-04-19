@@ -11,6 +11,7 @@ const EcoStats = () => {
   const { user } = useAuthContext();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const STATS_PAGE_INDEX = 3;
 
   useEffect(() => {
     const fetchUserStats = async () => {
@@ -49,8 +50,8 @@ const EcoStats = () => {
   return (
     <TouchableOpacity 
       style={styles.container} 
-      onPress={() => navigation.navigate('Stats')}
-      activeOpacity={0.8}
+      onPress={() => navigation.navigate('Main', { targetPage: STATS_PAGE_INDEX })}
+      activeOpacity={1}
     >
       <View style={styles.header}>
         <Text style={styles.title}>Your Impact Stats</Text>
