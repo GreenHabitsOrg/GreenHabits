@@ -1,23 +1,48 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text } from 'react-native';
 import TaskCard from './TaskCard';
-import { GetDailyTasks } from '../../../api/Tasks/GetTasks';
+import { GetTasks } from '../../../api/Tasks/GetTasks';
 import Splash from '../Common/Splash';
 import styles from './Styles/TasksListStyles';
+
+function normalizeFieldValue(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+function getTaskValidationValue(task) {
+  if (!task || typeof task !== 'object') {
+    return '';
+  }
+
+  // Support both names during transition: validation (requested) and verification (existing data).
+  return task.validation ?? task.verification ?? '';
+}
+
+function shouldDisplayInDailyTasks(task) {
+  const normalized = normalizeFieldValue(getTaskValidationValue(task));
+  return normalized === 'gps & motion';
+}
 
 export default function TasksList({ onTaskCompleted }) {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const motion_tasks = (tasks || [])
+    .filter((task) => shouldDisplayInDailyTasks(task))
+    .map((task) => ({
+      ...task,
+      taskType: 'motion',
+    }));
+
   useEffect(() => {
     async function fetchTasks() {
       try {
         setLoading(true);
-        const dailyTasks = await GetDailyTasks(1000); // ✅ Folosim funcția nouă cu 1000 maxPoints
-        console.log('Fetched tasks:', dailyTasks);
-        console.log('First task study field:', dailyTasks[0]?.study);
-        setTasks(dailyTasks);
+        const allTasks = await GetTasks();
+
+        console.log('Fetched tasks:', allTasks);
+        setTasks(allTasks || []);
       } catch (error) {
         setError("Failed to load tasks.");
         console.error("Error loading tasks:", error);
@@ -44,21 +69,22 @@ export default function TasksList({ onTaskCompleted }) {
     );
   }
 
-  if (tasks.length === 0) {
+  if (motion_tasks.length === 0) {
     return (
       <View style={[styles.container, styles.centerContent]}>
-        <Text style={styles.emptyText}>No tasks available for today.</Text>
+        <Text style={styles.emptyText}>No GPS & Motion tasks found.</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      {tasks.map((task) => (
+      {motion_tasks.map((task) => (
         <TaskCard
           key={task.id}
           taskId={task.id}
           category={task.category}
+          taskType={task.taskType}
           title={task.title}
           description={task.description}
           points={task.points}

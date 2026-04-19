@@ -87,6 +87,20 @@ const styles = StyleSheet.create({
     color: '#5c7a65',
     marginTop: 6,
   },
+  validationStatusText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#255938',
+    marginTop: 6,
+    maxWidth: 220,
+  },
+  validationStatusTextError: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#9B3A2F',
+    marginTop: 6,
+    maxWidth: 220,
+  },
   actionButtons: {
     flexDirection: 'row',
     gap: 12,
@@ -133,6 +147,56 @@ const styles = StyleSheet.create({
   stopButton: {
     backgroundColor: '#B39283',
     shadowColor: '#B39283',
+  },
+  successModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  successModalCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#F5EFE6',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(37, 89, 56, 0.15)',
+    padding: 20,
+    alignItems: 'center',
+  },
+  successTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#255938',
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  successPrimaryValue: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#255938',
+    marginBottom: 8,
+  },
+  successSecondaryValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#5c7a65',
+    marginBottom: 4,
+    textAlign: 'center',
+  },
+  successActionButton: {
+    marginTop: 16,
+    backgroundColor: '#255938',
+    paddingVertical: 11,
+    paddingHorizontal: 22,
+    borderRadius: 12,
+  },
+  successActionText: {
+    color: '#F5EFE6',
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.3,
   },
 });
 
