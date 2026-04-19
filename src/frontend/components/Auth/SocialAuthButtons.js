@@ -1,25 +1,26 @@
 import { View, TouchableOpacity, Text } from "react-native";
+import styles from "./Styles/SocialAuthButtonsStyles";
 
 export default function SocialAuthButtons({ googleAuth }) {
   return (
-    <View className="mt-3">
+    <View style={styles.container}>
       {/* GOOGLE */}
       <TouchableOpacity
         onPress={googleAuth}
-        className="w-full bg-bigbox py-3 rounded-md mb-3 border border-smallbox"
+        style={[styles.socialButton, styles.socialButtonGoogle]}
         activeOpacity={0.85}
       >
-        <Text className="text-darkgreen text-center font-medium">
+        <Text style={styles.socialButtonText}>
           Continue with Google
         </Text>
       </TouchableOpacity>
 
       {/* APPLE (placeholder) */}
       <TouchableOpacity
-        className="w-full bg-bigbox py-3 rounded-md border border-smallbox"
+        style={styles.socialButton}
         activeOpacity={0.85}
       >
-        <Text className="text-darkgreen text-center font-medium">
+        <Text style={styles.socialButtonText}>
           Continue with Apple
         </Text>
       </TouchableOpacity>

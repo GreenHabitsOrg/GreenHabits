@@ -1,5 +1,6 @@
 import { View, Text, Pressable, FlatList, Modal, TextInput } from "react-native";
 import { BlurView } from "expo-blur";
+import styles from "./Styles/RedeemedListStyles";
 
 export default function RedeemedList({
   claims,
@@ -13,8 +14,8 @@ export default function RedeemedList({
   submitReview,
 }) {
   return (
-    <View className="bg-bigbox border border-smallbox rounded-2xl p-5 mb-4">
-      <Text className="font-extrabold text-darkgreen mb-3">
+    <View style={styles.container}>
+      <Text style={styles.heading}>
         My Redeemed Rewards
       </Text>
 
@@ -22,43 +23,43 @@ export default function RedeemedList({
         data={claims}
         keyExtractor={(_, idx) => idx.toString()}
         ItemSeparatorComponent={() => (
-          <View className="h-px bg-smallbox my-2" />
+          <View style={styles.separator} />
         )}
         renderItem={({ item, index }) => (
-          <View className="py-2">
+          <View style={styles.itemContainer}>
             {/* Reward row */}
-            <View className="flex-row items-center gap-3 mb-1">
-              <Text className="text-xl">{item.icon}</Text>
-              <Text className="font-semibold text-darkgreen flex-1">
+            <View style={styles.rewardRow}>
+              <Text style={styles.rewardIcon}>{item.icon}</Text>
+              <Text style={styles.rewardName}>
                 {item.name}
               </Text>
             </View>
 
             {/* Status */}
-            <Text className="text-xs italic text-darkgreen/70 mb-1">
+            <Text style={styles.statusText}>
               {item.status}
             </Text>
 
             {/* Actions */}
-            <View className="flex-row items-center flex-wrap gap-2">
+            <View style={styles.actionsRow}>
               {item.gifted && (
-                <View className="px-2 py-0.5 rounded-full bg-emerald-100">
-                  <Text className="text-emerald-700 text-xs font-bold">
+                <View style={styles.giftedBadge}>
+                  <Text style={styles.giftedBadgeText}>
                     Gifted
                   </Text>
                 </View>
               )}
 
               {item.feedback === "left" ? (
-                <Text className="text-sm text-emerald-900">
+                <Text style={styles.reviewThanksText}>
                   Thank you for your {item.reviewRating}★ review!
                 </Text>
               ) : (
                 <Pressable
                   onPress={() => openReview(index)}
-                  className="px-3 py-1 rounded border border-smallbox bg-beige"
+                  style={styles.leaveReviewButton}
                 >
-                  <Text className="text-darkgreen text-xs font-semibold">
+                  <Text style={styles.leaveReviewButtonText}>
                     Leave Review
                   </Text>
                 </Pressable>
@@ -78,28 +79,24 @@ export default function RedeemedList({
         {/* Background blur */}
         <Pressable
           onPress={() => setActiveReview(null)}
-          className="absolute inset-0"
+          style={styles.modalBackdropPressable}
         >
-          <BlurView intensity={30} tint="light" className="absolute inset-0" />
-          <View className="absolute inset-0 bg-white/20" />
+          <BlurView intensity={30} tint="light" style={styles.absoluteFill} />
+          <View style={styles.modalOverlay} />
         </Pressable>
 
         {/* Modal content */}
-        <View className="flex-1 items-center justify-center px-5">
-          <View className="bg-bigbox border border-smallbox rounded-2xl p-6 w-full max-w-sm items-center">
-            <Text className="font-bold text-lg text-darkgreen mb-2">
+        <View style={styles.modalCenterContainer}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>
               Leave a Review
             </Text>
 
             {/* Stars */}
-            <View className="flex-row gap-1 mb-3">
+            <View style={styles.starsRow}>
               {[1, 2, 3, 4, 5].map((s) => (
                 <Pressable key={s} onPress={() => setNewRating(s)}>
-                  <Text
-                    className={`text-3xl ${
-                      s <= newRating ? "text-yellow-400" : "text-gray-300"
-                    }`}
-                  >
+                  <Text style={s <= newRating ? styles.starActive : styles.starInactive}>
                     ★
                   </Text>
                 </Pressable>
@@ -108,7 +105,7 @@ export default function RedeemedList({
 
             {/* Comment */}
             <TextInput
-              className="w-full rounded border border-smallbox p-3 mb-3 text-darkgreen"
+              style={styles.commentInput}
               placeholder="Share your thoughts..."
               placeholderTextColor="#9CA3AF"
               value={newComment}
@@ -121,18 +118,16 @@ export default function RedeemedList({
             <Pressable
               disabled={newRating === 0}
               onPress={() => submitReview(activeReview)}
-              className={`px-5 py-2 rounded-lg ${
-                newRating === 0 ? "bg-darkgreen/50" : "bg-darkgreen"
-              }`}
+              style={[styles.submitButton, newRating === 0 ? styles.submitButtonDisabled : styles.submitButtonEnabled]}
             >
-              <Text className="text-fundal font-bold">
+              <Text style={styles.submitButtonText}>
                 Submit Review
               </Text>
             </Pressable>
 
             {/* Cancel */}
-            <Pressable onPress={() => setActiveReview(null)} className="mt-3">
-              <Text className="text-xs text-darkgreen underline">
+            <Pressable onPress={() => setActiveReview(null)} style={styles.cancelButton}>
+              <Text style={styles.cancelButtonText}>
                 Cancel
               </Text>
             </Pressable>

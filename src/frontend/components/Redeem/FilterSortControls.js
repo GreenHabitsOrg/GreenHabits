@@ -1,7 +1,6 @@
-import { View, Text, Pressable, Dimensions, ScrollView } from "react-native";
+import { View, Text, Pressable, ScrollView } from "react-native";
 import { useState } from "react";
-
-const { height, width } = Dimensions.get('window');
+import styles from "./Styles/FilterSortControlsStyles";
 
 export default function FilterSortControls({
   selectedCategory,
@@ -28,28 +27,20 @@ export default function FilterSortControls({
 
   return (
     // Z-Index mare pentru ca dropdown-urile să plutească peste restul listei
-    <View className="px-6 mb-4 z-50 relative">
+    <View style={styles.container}>
       
       {/* --- BACKDROP INVIZIBIL (Click Outside) --- */}
       {/* Apare doar dacă unul dintre meniuri este deschis. 
           Prinde click-urile din afara butoanelor pentru a închide meniurile. */}
       {(showSort || showCategories) && (
         <Pressable
-          style={{
-            position: 'absolute',
-            top: -1000, 
-            left: -1000,
-            right: -1000,
-            bottom: -1000,
-            backgroundColor: 'transparent', 
-            zIndex: 0, // Stratul cel mai de jos
-          }}
+          style={styles.backdropPressable}
           onPress={closeAll}
         />
       )}
 
       {/* --- RÂNDUL CU BUTOANE --- */}
-      <View className="flex-row items-center justify-between gap-2 z-10">
+      <View style={styles.controlsRow}>
         
         {/* 1. Category Button (TOGGLE) */}
         <Pressable
@@ -59,13 +50,17 @@ export default function FilterSortControls({
                  setShowSort(false); // Închidem sort dacă e deschis
              }
           }}
-          className={`flex-1 px-3 py-2 rounded-full items-center justify-center border border-darkgreen ${
-            // Dacă e deschis meniul SAU se încarcă, schimbăm stilul
-            showCategories || loading ? "bg-white" : "bg-darkgreen"
-          }`}
+          style={[
+            styles.controlButtonBase,
+            styles.categoryButton,
+            showCategories || loading ? styles.controlButtonLight : styles.controlButtonDark,
+          ]}
         >
           <Text 
-            className={`font-semibold text-xs ${showCategories ? "text-darkgreen" : "text-white"}`} 
+            style={[
+              styles.controlButtonText,
+              showCategories ? styles.controlButtonTextDark : styles.controlButtonTextLight,
+            ]}
             numberOfLines={1}
           >
             {currentLabel} {showCategories ? "▴" : "▾"}
@@ -77,12 +72,19 @@ export default function FilterSortControls({
           onPress={() => {
              setShowSort((prev) => !prev); // Toggle
              setShowCategories(false); // Închidem categoriile dacă sunt deschise
-          }} 
-          className={`px-4 py-2 rounded-full items-center justify-center border border-darkgreen ${
-             showSort ? "bg-white" : "bg-darkgreen"
-          }`}
+          }}
+          style={[
+            styles.controlButtonBase,
+            styles.smallControlButton,
+            showSort ? styles.controlButtonLight : styles.controlButtonDark,
+          ]}
         >
-          <Text className={`font-semibold text-xs ${showSort ? "text-darkgreen" : "text-white"}`}>
+          <Text
+            style={[
+              styles.controlButtonText,
+              showSort ? styles.controlButtonTextDark : styles.controlButtonTextLight,
+            ]}
+          >
             Sort {showSort ? "▴" : "▾"}
           </Text>
         </Pressable>
@@ -93,14 +95,17 @@ export default function FilterSortControls({
               setSortFavorites((f) => !f);
               closeAll(); // Închidem meniurile dacă apăsăm pe Favs
           }}
-          className={`px-4 py-2 rounded-full border border-darkgreen items-center justify-center ${
-            sortFavorites ? "bg-white" : "bg-darkgreen"
-          }`}
+          style={[
+            styles.controlButtonBase,
+            styles.smallControlButton,
+            sortFavorites ? styles.controlButtonLight : styles.controlButtonDark,
+          ]}
         >
           <Text
-            className={`font-semibold text-xs ${
-              sortFavorites ? "text-darkgreen" : "text-white"
-            }`}
+            style={[
+              styles.controlButtonText,
+              sortFavorites ? styles.controlButtonTextDark : styles.controlButtonTextLight,
+            ]}
           >
             {sortFavorites ? "★ Favs" : "☆ Favs"}
           </Text>
@@ -109,14 +114,13 @@ export default function FilterSortControls({
 
       {/* --- CATEGORY DROPDOWN (Stânga) --- */}
       {showCategories && (
-        <View 
-            className="absolute left-6 top-12 w-64 bg-bigbox border border-darkgreen rounded-xl shadow-xl overflow-hidden z-20"
-            style={{ maxHeight: 250 }} // Limităm înălțimea ca să nu fie prea lung
+        <View
+          style={[styles.categoriesDropdown, styles.categoriesDropdownMaxHeight]}
         >
             <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={true}>
                 {categoryOptions.length === 0 ? (
-                    <View className="px-5 py-4">
-                        <Text className="text-darkgreen font-semibold text-center">
+                    <View style={styles.emptyStateContainer}>
+                        <Text style={styles.emptyStateText}>
                         No categories found
                         </Text>
                     </View>
@@ -128,11 +132,17 @@ export default function FilterSortControls({
                             setSelectedCategory(cat.value);
                             setShowCategories(false);
                         }}
-                        className={`px-5 py-3 border-b border-smallbox ${
-                            selectedCategory === cat.value ? "bg-earth" : ""
-                        }`}
+                        style={[
+                          styles.categoryOption,
+                          selectedCategory === cat.value && styles.optionSelected,
+                        ]}
                         >
-                        <Text className={`font-semibold ${selectedCategory === cat.value ? "text-white" : "text-darkgreen"}`}>
+                        <Text
+                          style={[
+                            styles.optionText,
+                            selectedCategory === cat.value && styles.optionTextSelected,
+                          ]}
+                        >
                             {(cat.label ?? "").toString().trim() || cat.value || "Unknown"}
                         </Text>
                         </Pressable>
@@ -144,20 +154,20 @@ export default function FilterSortControls({
 
       {/* --- SORT DROPDOWN (Dreapta) --- */}
       {showSort && (
-        <View 
-            className="absolute right-6 top-12 w-48 bg-bigbox border border-darkgreen rounded-xl shadow-xl overflow-hidden z-20"
-        >
+        <View style={styles.sortDropdown}>
              {/* Opțiune: High to Low */}
             <Pressable
               onPress={() => {
                 setSortOrder("desc");
                 setShowSort(false);
               }}
-              className={`px-4 py-3 border-b border-smallbox ${
-                sortOrder === "desc" ? "bg-earth" : ""
-              }`}
+              style={[
+                styles.sortOption,
+                styles.sortOptionTop,
+                sortOrder === "desc" && styles.optionSelected,
+              ]}
             >
-              <Text className={`font-semibold text-center ${sortOrder === "desc" ? "text-white" : "text-darkgreen"}`}>
+              <Text style={[styles.sortOptionText, sortOrder === "desc" && styles.optionTextSelected]}>
                 Highest → Lowest
               </Text>
             </Pressable>
@@ -168,11 +178,12 @@ export default function FilterSortControls({
                 setSortOrder("asc");
                 setShowSort(false);
               }}
-              className={`px-4 py-3 ${
-                sortOrder === "asc" ? "bg-earth" : ""
-              }`}
+              style={[
+                styles.sortOption,
+                sortOrder === "asc" && styles.optionSelected,
+              ]}
             >
-              <Text className={`font-semibold text-center ${sortOrder === "asc" ? "text-white" : "text-darkgreen"}`}>
+              <Text style={[styles.sortOptionText, sortOrder === "asc" && styles.optionTextSelected]}>
                 Lowest → Highest
               </Text>
             </Pressable>

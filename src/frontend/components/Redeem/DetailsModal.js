@@ -1,5 +1,6 @@
 import { Modal, View, Text, Pressable } from "react-native";
 import { BlurView } from "expo-blur";
+import styles from "./Styles/DetailsModalStyles";
 
 export default function DetailsModal({ showDetails, setShowDetails }) {
   const visible = !!showDetails;
@@ -14,40 +15,40 @@ export default function DetailsModal({ showDetails, setShowDetails }) {
       {/* Background blur */}
       <Pressable
         onPress={() => setShowDetails(null)}
-        className="absolute inset-0"
+        style={styles.backdropPressable}
       >
         <BlurView
           intensity={30}
           tint="light"
-          className="absolute inset-0"
+          style={styles.absoluteFill}
         />
-        <View className="absolute inset-0 bg-white/20" />
+        <View style={styles.backdropOverlay} />
       </Pressable>
 
       {/* Modal content */}
-      <View className="flex-1 items-center justify-center px-4">
-        <View className="bg-bigbox border border-smallbox rounded-2xl p-6 w-full max-w-md items-center">
+      <View style={styles.centerContainer}>
+        <View style={styles.card}>
           {/* Icon */}
-          <Text className="text-5xl mb-3">
+          <Text style={styles.icon}>
             {showDetails?.icon}
           </Text>
 
           {/* Title */}
-          <Text className="text-2xl font-bold text-darkgreen mb-2 text-center">
+          <Text style={styles.title}>
             {showDetails?.name}
           </Text>
 
           {/* Description */}
-          <Text className="text-base text-center text-darkgreen/80 mb-3">
+          <Text style={styles.description}>
             {showDetails?.description}
           </Text>
 
           {/* Points & type */}
-          <View className="mb-4 items-center">
-            <Text className="font-semibold text-darkgreen">
+          <View style={styles.pointsContainer}>
+            <Text style={styles.pointsText}>
               {showDetails?.points} points
             </Text>
-            <Text className="text-xs text-darkgreen/70 mt-1">
+            <Text style={styles.deliveryText}>
               {showDetails?.isDigital
                 ? "Digital delivery"
                 : "Shipped or picked up"}
@@ -57,9 +58,9 @@ export default function DetailsModal({ showDetails, setShowDetails }) {
           {/* Close button */}
           <Pressable
             onPress={() => setShowDetails(null)}
-            className="bg-darkgreen px-6 py-3 rounded-lg"
+            style={styles.closeButton}
           >
-            <Text className="text-fundal font-bold">
+            <Text style={styles.closeButtonText}>
               Close
             </Text>
           </Pressable>

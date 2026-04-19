@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Text } from 'react-native';
+import { View, Text } from 'react-native';
 import TaskCard from './TaskCard';
 import { GetDailyTasks } from '../../../api/Tasks/GetTasks';
 import Splash from '../Common/Splash';
+import styles from './Styles/TasksListStyles';
 
 export default function TasksList({ onTaskCompleted }) {
   const [tasks, setTasks] = useState([]);
@@ -70,26 +71,3 @@ export default function TasksList({ onTaskCompleted }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-  },
-  centerContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-  },
-  errorText: {
-    fontSize: 16,
-    color: '#D32F2F',
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  emptyText: {
-    fontSize: 16,
-    color: '#255938',
-    fontWeight: '600',
-  },
-});
