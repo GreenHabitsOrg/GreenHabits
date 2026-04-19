@@ -3,7 +3,10 @@ import { View, Text } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { auth } from '../../../firebase_config/firebase';
 import { userService } from '../../../api/User/userService';
-import styles from './Styles/FriendsLeaderboardStyles';
+import styles, {
+  getPodiumCardHeightStyle,
+  getPodiumItemOffsetStyle,
+} from './Styles/FriendsLeaderboardStyles';
 
 const FriendsLeaderboard = ({ friends }) => {
   const [currentUserStats, setCurrentUserStats] = useState(null);
@@ -124,7 +127,7 @@ const FriendsLeaderboard = ({ friends }) => {
                   key={user.id} 
                   style={[
                     styles.podiumItem,
-                    { marginTop: rank === 0 ? 0 : rank === 1 ? 30 : 50 } // 1st mai sus
+                    getPodiumItemOffsetStyle(rank)
                   ]}
                 >
                   <LinearGradient
@@ -135,7 +138,7 @@ const FriendsLeaderboard = ({ friends }) => {
                         ? ['#C0C0C0', '#A9A9A9'] 
                         : ['#CD7F32', '#8B4513']
                     }
-                    style={[styles.podiumCard, { minHeight: podiumHeight }]}
+                    style={[styles.podiumCard, getPodiumCardHeightStyle(podiumHeight)]}
                   >
                     <Text style={styles.podiumMedal}>{getMedalEmoji(rank)}</Text>
                     <Text style={styles.podiumName} numberOfLines={1}>

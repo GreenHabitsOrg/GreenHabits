@@ -88,4 +88,8 @@ const styles = StyleSheet.create({
   },
 });
 
+export const getMessageIconSpinStyle = (spin) => ({
+  transform: [{ rotate: spin }],
+});
+
 export default styles;

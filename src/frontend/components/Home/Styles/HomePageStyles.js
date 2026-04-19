@@ -112,6 +112,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingTop: 24,
   },
+  scrollContentWithBottomPadding: {
+    paddingBottom: 100,
+  },
 });
 
 export default styles;

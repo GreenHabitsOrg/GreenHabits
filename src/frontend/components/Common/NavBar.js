@@ -3,7 +3,7 @@ import { View, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import styles from './Styles/NavBarStyles';
+import styles, { getContainerPaddingStyle } from './Styles/NavBarStyles';
 
 const PAGES = [
   { name: 'Home', icon: 'home-outline' },
@@ -24,7 +24,7 @@ export default function NavBar({ currentPage = 0, onNavigate }) {
   };
 
   return (
-    <View style={[styles.container, { paddingBottom: insets.bottom }]}>
+    <View style={[styles.container, getContainerPaddingStyle(insets.bottom)]}>
       <View style={styles.row}>
         {PAGES.map((page, index) => {
           const isActive = currentPage === index;

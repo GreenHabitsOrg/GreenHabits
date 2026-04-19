@@ -256,4 +256,9 @@ const styles = StyleSheet.create({
   },
 });
 
+export const getTopThreeAvatarStyle = (borderColor) => ({
+  borderColor,
+  borderWidth: 3,
+});
+
 export default styles;

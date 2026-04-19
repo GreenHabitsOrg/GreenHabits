@@ -51,4 +51,8 @@ const styles = StyleSheet.create({
   },
 });
 
+export const getIconBackgroundStyle = (color) => ({
+  backgroundColor: `${color}15`,
+});
+
 export default styles;

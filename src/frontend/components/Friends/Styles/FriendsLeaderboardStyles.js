@@ -112,4 +112,12 @@ const styles = StyleSheet.create({
   },
 });
 
+export const getPodiumItemOffsetStyle = (rank) => ({
+  marginTop: rank === 0 ? 0 : rank === 1 ? 30 : 50,
+});
+
+export const getPodiumCardHeightStyle = (podiumHeight) => ({
+  minHeight: podiumHeight,
+});
+
 export default styles;

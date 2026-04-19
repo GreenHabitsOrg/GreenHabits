@@ -1,9 +1,9 @@
 import { View, Text } from "react-native";
-import styles from "./Styles/ProfileStatsStyles";
+import styles, { getIconBackgroundStyle } from "./Styles/ProfileStatsStyles";
 
 const Stat = ({ icon, value, label, color, decimals }) => (
   <View style={styles.stat}>
-    <View style={[styles.iconContainer, { backgroundColor: color + '15' }]}>
+    <View style={[styles.iconContainer, getIconBackgroundStyle(color)]}>
       <Text style={styles.icon}>{icon}</Text>
     </View>
     <Text style={styles.value}>

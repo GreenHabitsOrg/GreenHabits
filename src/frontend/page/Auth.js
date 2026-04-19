@@ -33,10 +33,10 @@ export default function Auth({ setIsAuthenticated }) {
       <View style={styles.backgroundBlobTop} />
       <View style={styles.backgroundBlobBottom} />
       
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <KeyboardAvoidingView 
           behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={{ flex: 1 }}
+          style={styles.keyboardContainer}
         >
           <ScrollView 
             contentContainerStyle={styles.scrollContent}
@@ -69,7 +69,7 @@ export default function Auth({ setIsAuthenticated }) {
               setIsLoginMode={auth.setIsLoginMode}
             />
             
-            <View style={{ height: 40 }} />
+            <View style={styles.bottomSpacer} />
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>

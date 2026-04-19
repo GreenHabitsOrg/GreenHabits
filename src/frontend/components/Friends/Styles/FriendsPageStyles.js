@@ -6,6 +6,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5EFE6',
     position: 'relative',
   },
+  safeArea: {
+    flex: 1,
+  },
   centerContent: {
     justifyContent: 'center',
     alignItems: 'center',
@@ -19,6 +22,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 10,
+  },
+  scrollContentExtraBottom: {
+    paddingBottom: 100,
   },
   backgroundBlobTop: {
     position: 'absolute',

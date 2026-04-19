@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useAuthContext } from '../../../context/AuthContext';
 import { friendsService } from '../../../api/Friends/friendService';
 import { userService } from '../../../api/User/userService';
-import styles from './Styles/LeaderboardStyles';
+import styles, { getTopThreeAvatarStyle } from './Styles/LeaderboardStyles';
 
 const Leaderboard = () => {
   const navigation = useNavigation();
@@ -194,7 +194,7 @@ const Leaderboard = () => {
                 <View style={styles.avatarContainer}>
                   <View style={[
                     styles.avatarWrapper,
-                    isTopThree && { borderColor: medalConfig.borderColor, borderWidth: 3 }
+                    isTopThree && getTopThreeAvatarStyle(medalConfig.borderColor)
                   ]}>
                     {userData.photoURL ? (
                       <Image 

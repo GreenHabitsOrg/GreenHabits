@@ -49,7 +49,7 @@ const Profile = () => {
 			<View style={styles.backgroundBlobTop} />
 			<View style={styles.backgroundBlobBottom} />
 			
-			<SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
+			<SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
 				<ScrollView 
 					showsVerticalScrollIndicator={false}
 					contentContainerStyle={styles.scrollContent}

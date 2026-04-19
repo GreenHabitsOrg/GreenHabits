@@ -6,6 +6,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#F5EFE6",
     position: "relative",
   },
+  safeArea: {
+    flex: 1,
+  },
   backgroundBlobTop: {
     position: "absolute",
     top: -80,

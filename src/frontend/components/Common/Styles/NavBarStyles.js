@@ -38,4 +38,8 @@ const styles = StyleSheet.create({
   },
 });
 
+export const getContainerPaddingStyle = (bottomInset) => ({
+  paddingBottom: bottomInset,
+});
+
 export default styles;

@@ -6,6 +6,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5EFE6',
     position: 'relative',
   },
+  safeArea: {
+    flex: 1,
+  },
+  keyboardContainer: {
+    flex: 1,
+  },
   backgroundBlobTop: {
     position: 'absolute',
     top: -100,
@@ -59,6 +65,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',
+  },
+  bottomSpacer: {
+    height: 40,
   },
 });
 

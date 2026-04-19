@@ -1,14 +1,13 @@
-import React, { useEffect } from 'react';
-import { View, StyleSheet, Dimensions } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
 import PagerView from 'react-native-pager-view';
+import styles from '../components/Common/Styles/SwipeableNavigatorStyles';
 
 import Home from '../page/Home';
 import Friends from '../page/Friends';
 import Tasks from '../page/Tasks';
 import Stats from '../page/Stats';
 import Profile from '../page/Profile';
-
-const SCREEN_WIDTH = Dimensions.get('window').width;
 
 // Define the page order for swiping
 const PAGES = [
@@ -43,14 +42,3 @@ export default function SwipeableNavigator({ pagerRef, currentPage, onPageChange
     </PagerView>
   );
 }
-
-const styles = StyleSheet.create({
-  pagerView: {
-    flex: 1,
-    width: SCREEN_WIDTH,
-  },
-  page: {
-    flex: 1,
-    width: SCREEN_WIDTH,
-  },
-});

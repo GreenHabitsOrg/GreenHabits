@@ -64,10 +64,10 @@ export default function Friends() {
       <View style={styles.backgroundBlobTop} />
       <View style={styles.backgroundBlobBottom} />
       
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
 
         <Animated.ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: 100 }]}
+          contentContainerStyle={[styles.scrollContent, styles.scrollContentExtraBottom]}
           showsVerticalScrollIndicator={false}
           onScroll={Animated.event(
             [{ nativeEvent: { contentOffset: { y: scrollY } } }],

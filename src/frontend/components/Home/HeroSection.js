@@ -1,7 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { View, Text, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import styles from './Styles/HeroSectionStyles';
+import styles, { getMessageIconSpinStyle } from './Styles/HeroSectionStyles';
 
 const HeroSection = ({ bannerSource = null }) => {
   const rotateAnim = useRef(new Animated.Value(0)).current;
@@ -43,7 +43,7 @@ const HeroSection = ({ bannerSource = null }) => {
           </View>
           
           <View style={styles.messageBox}>
-            <Animated.Text style={[styles.messageIcon, { transform: [{ rotate: spin }] }]}>
+            <Animated.Text style={[styles.messageIcon, getMessageIconSpinStyle(spin)]}>
               🌍
             </Animated.Text>
             <View style={styles.messageContent}>
