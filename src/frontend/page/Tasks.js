@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { StyleSheet, StatusBar, View } from 'react-native';
+import { StatusBar, View } from 'react-native';
 import { Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import TasksHeader from '../components/Tasks/TasksHeader';
 import TasksList from '../components/Tasks/TasksList';
 import RedeemButton from '../components/Tasks/RedeemButton';
+import styles from '../components/Tasks/Styles/TasksPageStyles';
 
 export default function Tasks() {
   const scrollY = new Animated.Value(0);
@@ -23,9 +24,9 @@ export default function Tasks() {
       <View style={styles.backgroundBlobTop} />
       <View style={styles.backgroundBlobBottom} />
 
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <Animated.ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: 90 }]}
+          contentContainerStyle={[styles.scrollContent, styles.scrollContentExtraBottom]}
           showsVerticalScrollIndicator={false}
           onScroll={Animated.event(
             [{ nativeEvent: { contentOffset: { y: scrollY } } }],
@@ -36,39 +37,9 @@ export default function Tasks() {
           <TasksHeader key={refreshKey} />
           <RedeemButton />
           <TasksList onTaskCompleted={handleTaskCompleted} />
-          <View style={{ height: 80 }} />
+          <View style={styles.bottomSpacer} />
         </Animated.ScrollView>
       </SafeAreaView>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  mainContainer: {
-    flex: 1,
-    backgroundColor: '#F5EFE6',
-  },
-  scrollContent: {
-    paddingBottom: 20,
-  },
-  backgroundBlobTop: {
-    position: 'absolute',
-    top: -100,
-    right: -80,
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: '#DDE6DE',
-    opacity: 0.4,
-  },
-  backgroundBlobBottom: {
-    position: 'absolute',
-    bottom: -80,
-    left: -60,
-    width: 250,
-    height: 250,
-    borderRadius: 125,
-    backgroundColor: '#C5D9D0',
-    opacity: 0.3,
-  },
-});

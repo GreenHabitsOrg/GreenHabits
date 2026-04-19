@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, StyleSheet, ActivityIndicator, StatusBar, TouchableOpacity } from 'react-native';
+import { ScrollView, View, Text, ActivityIndicator, StatusBar, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import StatsCalendar from '../components/Stats/StatsCalendar';
 import StatsActions from '../components/Stats/StatsActions';
 import StatsSummary from '../components/Stats/StatsSummary';
 import { useStats } from '../components/Stats/Hooks';
+import styles from '../components/Stats/Styles/StatsPageStyles';
 
 export default function Stats() {
   const today = new Date();
@@ -34,7 +35,7 @@ export default function Stats() {
         <StatusBar barStyle="dark-content" backgroundColor="#F5EFE6" />
         <View style={styles.backgroundBlobTop} />
         <View style={styles.backgroundBlobBottom} />
-        <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
+        <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
           <View style={styles.headerContainer}>
             <View>
               <Text style={styles.headerTitle}>Your</Text>
@@ -81,7 +82,7 @@ export default function Stats() {
       <View style={styles.backgroundBlobTop} />
       <View style={styles.backgroundBlobBottom} />
       
-      <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
+      <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
         {/* Header Section */}
         <View style={styles.headerContainer}>
           <View>
@@ -159,158 +160,3 @@ export default function Stats() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5EFE6',
-    position: 'relative',
-  },
-  backgroundBlobTop: {
-    position: 'absolute',
-    top: -80,
-    left: -80,
-    width: 350,
-    height: 350,
-    borderRadius: 175,
-    backgroundColor: '#C5D9D0',
-    opacity: 0.6,
-    transform: [{ scale: 1.2 }],
-  },
-  backgroundBlobBottom: {
-    position: 'absolute',
-    bottom: -100,
-    right: -50,
-    width: 350,
-    height: 350,
-    borderRadius: 175,
-    backgroundColor: '#E9DCC3',
-    opacity: 0.6,
-    transform: [{ scale: 1.2 }],
-  },
-  headerContainer: {
-    paddingHorizontal: 24,
-    paddingTop: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  headerTitle: {
-    fontSize: 32,
-    fontWeight: '300',
-    color: '#255938',
-  },
-  headerTitleAccent: {
-    fontSize: 40,
-    fontWeight: '800',
-    color: '#255938',
-    marginTop: -5,
-    textShadowColor: 'rgba(37, 89, 56, 0.1)',
-    textShadowOffset: { width: 0, height: 4 },
-    textShadowRadius: 10,
-  },
-  subHeader: {
-    color: '#B39283',
-    paddingHorizontal: 24,
-    marginBottom: 20,
-    marginTop: 5,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  toggleButton: {
-    backgroundColor: '#255938',
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginHorizontal: 20,
-    marginBottom: 20,
-    shadowColor: '#255938',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 5,
-  },
-  toggleButtonText: {
-    color: '#F5EFE6',
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 5,
-    paddingBottom: 100,
-  },
-  calendarCard: {
-    backgroundColor: '#E9F0E8',
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  statsContainer: {
-    gap: 20,
-  },
-  transparentCard: {
-    backgroundColor: 'transparent',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'transparent',
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#255938',
-    fontWeight: '600',
-  },
-  errorContainer: {
-    backgroundColor: 'transparent',
-    marginHorizontal: 24,
-    borderRadius: 20,
-    padding: 24,
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  errorText: {
-    fontSize: 16,
-    color: '#D32F2F',
-    fontWeight: '700',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  errorSubtext: {
-    fontSize: 14,
-    color: '#6B8F76',
-    textAlign: 'center',
-  },
-  emptyStateCard: {
-    backgroundColor: 'transparent',
-    borderRadius: 20,
-    padding: 40,
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 64,
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#255938',
-    marginBottom: 8,
-  },
-  emptySubtext: {
-    fontSize: 14,
-    color: '#6B8F76',
-    textAlign: 'center',
-    paddingHorizontal: 16,
-  },
-});

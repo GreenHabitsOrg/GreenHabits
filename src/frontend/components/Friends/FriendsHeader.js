@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { colors } from './colors';
+import { View, Text } from 'react-native';
+import styles from './Styles/FriendsHeaderStyles';
 
 const FriendsHeader = () => {
   return (
@@ -11,21 +11,5 @@ const FriendsHeader = () => {
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  headerContainer: {
-    backgroundColor: colors.darkgreen,
-    paddingTop: 50,
-    paddingBottom: 25,
-    paddingHorizontal: 20,
-    borderBottomLeftRadius: 25,
-    borderBottomRightRadius: 25,
-  },
-  logoText: {
-    color: '#fff',
-    fontSize: 24,
-    fontWeight: 'bold',
-  },
-});
 
 export default FriendsHeader;
