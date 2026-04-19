@@ -60,19 +60,11 @@ const styles = StyleSheet.create({
     color: colors.darkgreen,
     fontWeight: '600',
   },
-  removeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(211, 47, 47, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
+  chevron: {
+    fontSize: 30,
+    color: '#7A8B82',
+    fontWeight: '500',
     marginLeft: 8,
-  },
-  removeIcon: {
-    fontSize: 24,
-    color: '#D32F2F',
-    fontWeight: '700',
   },
 });
 

@@ -1,31 +1,11 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import styles from './Styles/FriendItemStyles';
 
-const FriendItem = ({ friendId, username, photoURL, tasks, co2, streak, onRemove }) => {
-  
-  const handleRemove = () => {
-    Alert.alert(
-      'Remove Friend',
-      `Are you sure you want to remove ${username} from your friends?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Remove', 
-          style: 'destructive',
-          onPress: () => {
-            if (onRemove) {
-              onRemove(friendId);
-            }
-          }
-        }
-      ]
-    );
-  };
-
+const FriendItem = ({ username, photoURL, tasks, co2, streak, onPress }) => {
   return (
-    <View style={styles.friendItem}>
+    <TouchableOpacity style={styles.friendItem} activeOpacity={0.9} onPress={onPress}>
       <LinearGradient
         colors={['#C5D9D0', '#DDE6DE']}
         start={{ x: 0, y: 0 }}
@@ -55,14 +35,8 @@ const FriendItem = ({ friendId, username, photoURL, tasks, co2, streak, onRemove
         </View>
       </View>
 
-      {/* Remove Button */}
-      <TouchableOpacity 
-        style={styles.removeButton}
-        onPress={handleRemove}
-      >
-        <Text style={styles.removeIcon}>×</Text>
-      </TouchableOpacity>
-    </View>
+      <Text style={styles.chevron}>›</Text>
+    </TouchableOpacity>
   );
 };
 
