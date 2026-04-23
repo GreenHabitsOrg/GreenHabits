@@ -100,18 +100,68 @@ function getNormalizedStatus(status) {
   return normalized || 'pending';
 }
 
+function normalizeMetrics(data, resultPayload) {
+  const metrics = resultPayload?.metrics && typeof resultPayload.metrics === 'object'
+    ? resultPayload.metrics
+    : data?.metrics;
+
+  return {
+    distanceKm: metrics?.distanceKm ?? data?.distanceKm ?? null,
+    durationHours: metrics?.durationHours ?? data?.durationHours ?? null,
+    averageSpeedKmh: metrics?.averageSpeedKmh ?? data?.averageSpeedKmh ?? null,
+    stepsPerKm: metrics?.stepsPerKm ?? data?.stepsPerKm ?? null,
+    stepCount: metrics?.stepCount ?? data?.stepCount ?? null,
+    pointsEarned: metrics?.pointsEarned ?? data?.pointsEarned ?? data?.points ?? 0,
+    co2SavedKg: metrics?.co2SavedKg ?? data?.co2SavedKg ?? data?.co2_saved ?? 0,
+  };
+}
+
 function normalizeValidationJobUpdate(jobId, data) {
-  const status = getNormalizedStatus(data?.status);
+  const resultPayload = data?.result && typeof data.result === 'object' ? data.result : null;
+  const status = getNormalizedStatus(data?.status ?? resultPayload?.status);
+  const metrics = normalizeMetrics(data, resultPayload);
+
+  const resultCode = resultPayload?.code ?? data?.resultCode ?? null;
+  const resultMessage = resultPayload?.message ?? data?.resultMessage ?? null;
+
+  const rejectionReasonCode =
+    status === 'rejected'
+      ? resultCode ?? data?.rejectionReasonCode ?? null
+      : data?.rejectionReasonCode ?? null;
+
+  const rejectionReason =
+    status === 'rejected'
+      ? resultMessage ?? data?.rejectionReason ?? data?.reason ?? null
+      : data?.rejectionReason ?? data?.reason ?? null;
+
+  const errorCode =
+    status === 'error'
+      ? resultCode ?? data?.errorCode ?? null
+      : data?.errorCode ?? null;
+
+  const errorMessageSafe =
+    status === 'error'
+      ? resultMessage ?? data?.errorMessageSafe ?? null
+      : data?.errorMessageSafe ?? null;
 
   return {
     jobId,
     status,
-    pointsEarned: data?.pointsEarned ?? data?.points ?? 0,
-    co2SavedKg: data?.co2SavedKg ?? data?.co2_saved ?? 0,
-    distanceKm: data?.distanceKm ?? null,
-    rejectionReason: data?.rejectionReason ?? data?.reason ?? null,
-    errorCode: data?.errorCode ?? null,
-    errorMessageSafe: data?.errorMessageSafe ?? null,
+    resultVersion: resultPayload?.version ?? null,
+    resultCode,
+    resultMessage,
+    metrics,
+    pointsEarned: metrics.pointsEarned,
+    co2SavedKg: metrics.co2SavedKg,
+    distanceKm: metrics.distanceKm,
+    durationHours: metrics.durationHours,
+    averageSpeedKmh: metrics.averageSpeedKmh,
+    stepsPerKm: metrics.stepsPerKm,
+    stepCount: metrics.stepCount,
+    rejectionReasonCode,
+    rejectionReason,
+    errorCode,
+    errorMessageSafe,
     raw: data || {},
   };
 }

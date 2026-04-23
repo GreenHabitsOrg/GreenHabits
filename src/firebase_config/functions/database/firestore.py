@@ -23,6 +23,8 @@ TRIP_LOG_ALLOWED_FIELDS = {
 }
 
 VALIDATION_JOB_EPHEMERAL_FIELDS = {
+	"routeTimeline",
+	"payloadShape",
 	"gpsStartArray",
 	"gpsStopArray",
 	"stepCount",

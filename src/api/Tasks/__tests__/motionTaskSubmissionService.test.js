@@ -20,7 +20,7 @@ describe('motionTaskSubmissionService R1 submit contract', () => {
     );
   });
 
-  test('maps legacy startArray/stopArray payload and returns jobId on 202', async () => {
+  test('maps legacy startArray/stopArray payload to canonical routeTimeline and returns jobId on 202', async () => {
     global.fetch.mockResolvedValue({
       status: 202,
       json: async () => ({ status: 'accepted', jobId: 'job-123' }),
@@ -54,8 +54,45 @@ describe('motionTaskSubmissionService R1 submit contract', () => {
       stepCount: 500,
       isMocked: false,
     });
+    expect(sentPayload.routeTimeline).toHaveLength(2);
+    expect(sentPayload.routeTimeline[0].timestamp).toBe(1000);
+    expect(sentPayload.routeTimeline[1].timestamp).toBe(2000);
     expect(sentPayload.gpsStartArray).toHaveLength(1);
     expect(sentPayload.gpsStopArray).toHaveLength(1);
+  });
+
+  test('accepts canonical routeTimeline payload', async () => {
+    global.fetch.mockResolvedValue({
+      status: 202,
+      json: async () => ({ status: 'accepted', jobId: 'job-route-1', contractVersion: 'v2' }),
+    });
+
+    const payload = {
+      userId: 'u1',
+      companyId: 'c1',
+      taskId: 't1',
+      taskType: 'motion',
+      routeTimeline: [
+        { latitude: 11, longitude: 21, timestamp: 2000 },
+        { latitude: 10, longitude: 20, timestamp: 1000 },
+      ],
+      stepCount: 500,
+      isMocked: false,
+    };
+
+    const result = await submitMotionValidationJob(payload);
+
+    expect(result).toMatchObject({
+      jobId: 'job-route-1',
+      status: 'accepted',
+      contractVersion: 'v2',
+    });
+
+    const [, options] = global.fetch.mock.calls[0];
+    const sentPayload = JSON.parse(options.body);
+    expect(sentPayload.routeTimeline).toHaveLength(2);
+    expect(sentPayload.routeTimeline[0].timestamp).toBe(1000);
+    expect(sentPayload.routeTimeline[1].timestamp).toBe(2000);
   });
 
   test('throws backend reason for non-202 responses', async () => {
