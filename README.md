@@ -63,3 +63,9 @@ npm run web
 
 - This app currently uses `firebase@^12.7.0` while the web app uses a newer compatible 12.x version.
 - Mobile defaults now include `settings.workplaceAnonymity` to stay aligned with the web settings schema.
+
+## Motion Validation Contract
+
+- Phase 1 contract v2 is documented at `src/firebase_config/functions/docs/motion_validation_contract_v2.md`.
+- `ingest_task` is the supported mobile endpoint for motion validation.
+- `validate_walking_task_http` is deprecated and kept only as a temporary compatibility alias.

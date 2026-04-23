@@ -55,9 +55,21 @@ describe('motionValidationService R2 listener contract', () => {
     nextCallback(
       makeSnapshot({
         status: 'validated',
-        pointsEarned: 12,
-        co2SavedKg: 1.5,
-        distanceKm: 2.1,
+        result: {
+          version: 'v2',
+          status: 'validated',
+          code: 'validated',
+          message: 'Validation completed successfully.',
+          metrics: {
+            pointsEarned: 12,
+            co2SavedKg: 1.5,
+            distanceKm: 2.1,
+            durationHours: 0.4,
+            averageSpeedKmh: 5.25,
+            stepsPerKm: 2200,
+            stepCount: 4620,
+          },
+        },
       })
     );
 
@@ -67,6 +79,8 @@ describe('motionValidationService R2 listener contract', () => {
     expect(updates.map((update) => update.status)).toEqual(['pending', 'validating', 'validated']);
     expect(updates[2].pointsEarned).toBe(12);
     expect(updates[2].co2SavedKg).toBe(1.5);
+    expect(updates[2].resultCode).toBe('validated');
+    expect(updates[2].distanceKm).toBe(2.1);
     expect(unsubscribe).toHaveBeenCalledTimes(1);
 
     // Idempotent cleanup
@@ -111,8 +125,16 @@ describe('motionValidationService R2 listener contract', () => {
     nextCallback(
       makeSnapshot({
         status: 'validated',
-        pointsEarned: 25,
-        co2SavedKg: 3.4,
+        result: {
+          version: 'v2',
+          status: 'validated',
+          code: 'validated',
+          message: 'Validation completed successfully.',
+          metrics: {
+            pointsEarned: 25,
+            co2SavedKg: 3.4,
+          },
+        },
       })
     );
 

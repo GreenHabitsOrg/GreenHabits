@@ -107,16 +107,8 @@ export default function TaskCard({ category, title, description, points, emoji, 
     return '';
   };
 
-  const splitRouteInArrays = (routePoints) => {
-    const middle = Math.ceil(routePoints.length / 2);
-    const startArray = routePoints.slice(0, middle);
-    const stopArray = routePoints.slice(middle);
-
-    if (stopArray.length === 0 && routePoints.length > 0) {
-      stopArray.push(routePoints[routePoints.length - 1]);
-    }
-
-    return { startArray, stopArray };
+  const toRouteTimeline = (routePoints) => {
+    return [...routePoints].sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
   };
 
   const isPermissionGranted = (permissionResult) => {
@@ -356,7 +348,7 @@ export default function TaskCard({ category, title, description, points, emoji, 
       return;
     }
 
-    const { startArray, stopArray } = splitRouteInArrays(routePoints);
+    const routeTimeline = toRouteTimeline(routePoints);
 
     setValidating(true);
     setValidationStatus('submitting');
@@ -373,8 +365,7 @@ export default function TaskCard({ category, title, description, points, emoji, 
         companyId,
         taskId,
         taskType: 'motion',
-        gpsStartArray: startArray,
-        gpsStopArray: stopArray,
+        routeTimeline,
         stepCount,
         isMocked: mockDetectedRef.current,
       });

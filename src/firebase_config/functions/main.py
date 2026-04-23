@@ -1,10 +1,14 @@
+import logging
+
 from firebase_functions import firestore_fn, https_fn
 
 from services.ingest_service import ingest_task as _ingest_task
 from services.orchestrator_service import (
     process_validation_job_document_created,
-    validate_walking_task,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -20,16 +24,28 @@ def ingest_task(req: https_fn.Request) -> https_fn.Response:
 
 
 # ---------------------------------------------------------------------------
-# Legacy — direct synchronous orchestrator (kept for backward compatibility)
-# TODO: migrate callers to the new ingest_task + background worker pattern.
+# Deprecated compatibility endpoint.
+# Phase 1 policy: keep path alive temporarily, but route to ingest_task so
+# there is a single backend entry flow for motion validation.
 # ---------------------------------------------------------------------------
 @https_fn.on_request()
 def validate_walking_task_http(req: https_fn.Request) -> https_fn.Response:
-    """HTTPS trigger for walking-trip validation orchestration."""
-    return validate_walking_task(req)
+    """Deprecated alias for ingest_task.
+
+    Deprecated: do not call from mobile clients.
+    Use ingest_task instead.
+    """
+    logger.warning(
+        "DEPRECATED_ENDPOINT_USED endpoint=validate_walking_task_http replacement=ingest_task"
+    )
+    response = _ingest_task(req)
+    response.headers["Warning"] = '299 - "validate_walking_task_http is deprecated; use ingest_task"'
+    response.headers["X-Deprecated-Endpoint"] = "validate_walking_task_http"
+    response.headers["X-Replacement-Endpoint"] = "ingest_task"
+    return response
 
 
 @firestore_fn.on_document_created(document="validation_jobs/{jobId}")
 def on_validation_job_created(event: firestore_fn.Event) -> None:
-	"""Firestore trigger that processes ValidationJob documents durably."""
-	process_validation_job_document_created(event)
+    """Firestore trigger that processes ValidationJob documents durably."""
+    process_validation_job_document_created(event)
