@@ -20,46 +20,7 @@ describe('motionTaskSubmissionService R1 submit contract', () => {
     );
   });
 
-  test('maps legacy startArray/stopArray payload to canonical routeTimeline and returns jobId on 202', async () => {
-    global.fetch.mockResolvedValue({
-      status: 202,
-      json: async () => ({ status: 'accepted', jobId: 'job-123' }),
-    });
 
-    const legacyPayload = {
-      userId: 'u1',
-      companyId: 'c1',
-      taskId: 't1',
-      startArray: [{ latitude: 10, longitude: 20, timestamp: 1000 }],
-      stopArray: [{ latitude: 11, longitude: 21, timestamp: 2000 }],
-      stepCount: 500,
-      isMocked: false,
-    };
-
-    await expect(submitMotionValidationJob(legacyPayload)).resolves.toMatchObject({
-      jobId: 'job-123',
-      status: 'accepted',
-    });
-
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    const [calledUrl, options] = global.fetch.mock.calls[0];
-    expect(calledUrl).toContain('/ingest_task');
-
-    const sentPayload = JSON.parse(options.body);
-    expect(sentPayload).toMatchObject({
-      userId: 'u1',
-      companyId: 'c1',
-      taskId: 't1',
-      taskType: 'motion',
-      stepCount: 500,
-      isMocked: false,
-    });
-    expect(sentPayload.routeTimeline).toHaveLength(2);
-    expect(sentPayload.routeTimeline[0].timestamp).toBe(1000);
-    expect(sentPayload.routeTimeline[1].timestamp).toBe(2000);
-    expect(sentPayload.gpsStartArray).toHaveLength(1);
-    expect(sentPayload.gpsStopArray).toHaveLength(1);
-  });
 
   test('accepts canonical routeTimeline payload', async () => {
     global.fetch.mockResolvedValue({
@@ -106,8 +67,10 @@ describe('motionTaskSubmissionService R1 submit contract', () => {
       companyId: 'c1',
       taskId: 't1',
       taskType: 'motion',
-      gpsStartArray: [{ latitude: 10, longitude: 20, timestamp: 1000 }],
-      gpsStopArray: [{ latitude: 11, longitude: 21, timestamp: 2000 }],
+      routeTimeline: [
+        { latitude: 10, longitude: 20, timestamp: 1000 },
+        { latitude: 11, longitude: 21, timestamp: 2000 }
+      ],
       stepCount: 500,
       isMocked: false,
     };
@@ -134,8 +97,10 @@ describe('motionTaskSubmissionService R1 submit contract', () => {
       companyId: 'c1',
       taskId: 't1',
       taskType: 'motion',
-      gpsStartArray: [{ latitude: 10, longitude: 20, timestamp: 1000 }],
-      gpsStopArray: [{ latitude: 11, longitude: 21, timestamp: 2000 }],
+      routeTimeline: [
+        { latitude: 10, longitude: 20, timestamp: 1000 },
+        { latitude: 11, longitude: 21, timestamp: 2000 }
+      ],
       stepCount: 500,
       isMocked: false,
     };
@@ -153,8 +118,10 @@ describe('motionTaskSubmissionService R1 submit contract', () => {
       companyId: 'c1',
       taskId: 't1',
       taskType: 'motion',
-      gpsStartArray: [{ latitude: 10, longitude: 20, timestamp: 1000 }],
-      gpsStopArray: [{ latitude: 11, longitude: 21, timestamp: 2000 }],
+      routeTimeline: [
+        { latitude: 10, longitude: 20, timestamp: 1000 },
+        { latitude: 11, longitude: 21, timestamp: 2000 }
+      ],
       stepCount: 500,
       isMocked: false,
     };

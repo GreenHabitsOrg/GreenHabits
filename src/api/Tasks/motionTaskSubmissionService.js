@@ -50,20 +50,7 @@ function sortRouteTimeline(points) {
   return [...points].sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
 }
 
-function buildRouteTimelineFromPayload(payload) {
-  if (Array.isArray(payload.routeTimeline) && payload.routeTimeline.length > 0) {
-    return sortRouteTimeline(payload.routeTimeline);
-  }
 
-  const gpsStartArray = payload.gpsStartArray || payload.startArray;
-  const gpsStopArray = payload.gpsStopArray || payload.stopArray;
-
-  if (!Array.isArray(gpsStartArray) || !Array.isArray(gpsStopArray)) {
-    return null;
-  }
-
-  return sortRouteTimeline([...gpsStartArray, ...gpsStopArray]);
-}
 
 export function getMotionValidationIngestUrl() {
   if (isNonEmptyString(MOTION_VALIDATION_FUNCTION_URL)) {
@@ -85,9 +72,7 @@ export function normalizeMotionValidationPayload(payload) {
     throw createSubmitError('invalid_payload', 'Payload is required for motion validation submit.');
   }
 
-  const routeTimeline = buildRouteTimelineFromPayload(payload);
-  const gpsStartArray = payload.gpsStartArray || payload.startArray || null;
-  const gpsStopArray = payload.gpsStopArray || payload.stopArray || null;
+  const routeTimeline = Array.isArray(payload.routeTimeline) ? sortRouteTimeline(payload.routeTimeline) : [];
 
   return {
     userId: payload.userId,
@@ -95,8 +80,6 @@ export function normalizeMotionValidationPayload(payload) {
     taskId: payload.taskId,
     taskType: payload.taskType || 'motion',
     routeTimeline,
-    gpsStartArray,
-    gpsStopArray,
     stepCount: payload.stepCount,
     isMocked: payload.isMocked,
   };
@@ -136,13 +119,7 @@ export function validateMotionValidationPayload(payload) {
     );
   }
 
-  if (Array.isArray(payload.gpsStartArray)) {
-    assertGpsArray(payload.gpsStartArray, 'gpsStartArray');
-  }
 
-  if (Array.isArray(payload.gpsStopArray)) {
-    assertGpsArray(payload.gpsStopArray, 'gpsStopArray');
-  }
 
   if (!Number.isInteger(payload.stepCount) || payload.stepCount < 0) {
     throw createSubmitError('invalid_payload', 'Invalid stepCount: must be a non-negative integer.', {

@@ -28,6 +28,8 @@ logger = logging.getLogger(__name__)
 
 CONTRACT_VERSION = "v2"
 ALLOWED_TASK_TYPES = {"motion", "vision"}
+MAX_ROUTE_POINTS = 10000
+
 
 
 # ---------------------------------------------------------------------------
@@ -164,6 +166,11 @@ def _parse_route_payload(
 ) -> Tuple[List[Dict[str, Any]], Optional[List[Dict[str, Any]]], Optional[List[Dict[str, Any]]], str]:
     route_timeline = data.get("routeTimeline")
     if route_timeline is not None:
+        if not isinstance(route_timeline, list):
+            raise ValueError("'routeTimeline' must be an array.")
+        if len(route_timeline) > MAX_ROUTE_POINTS:
+            raise ValueError(f"'routeTimeline' exceeds maximum allowed length of {MAX_ROUTE_POINTS} points.")
+            
         parsed_route_timeline = _validate_gps_array({"routeTimeline": route_timeline}, "routeTimeline")
         if len(parsed_route_timeline) < 2:
             raise ValueError("'routeTimeline' must contain at least two GPS points.")
@@ -187,6 +194,8 @@ def _parse_route_payload(
         raise ValueError(
             "At least two valid GPS points are required across 'gpsStartArray' and 'gpsStopArray'."
         )
+    if len(route_timeline) > MAX_ROUTE_POINTS:
+        raise ValueError(f"Combined route exceeds maximum allowed length of {MAX_ROUTE_POINTS} points.")
 
     return route_timeline, gps_start_array, gps_stop_array, "legacy_split_arrays"
 
