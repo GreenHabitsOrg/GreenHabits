@@ -8,6 +8,7 @@ import { statsService } from '../../../api/Stats/statsService';
 import { userService } from '../../../api/User/userService';
 import { motionValidationService } from '../../../api/Tasks/motionValidationService';
 import { motionTrackingService } from '../../../api/Tasks/motionTrackingService';
+import { getPolishedMessage } from '../../../api/Tasks/motionValidationMessages';
 import styles from './Styles/TaskCardStyles';
 
 const PERMISSION_RECHECK_MS = 60000;
@@ -470,13 +471,15 @@ export default function TaskCard({ category, title, description, points, emoji, 
 
         if (status === 'rejected') {
           setValidationStatus('rejected');
-          showValidationFailure(update.rejectionReason || 'Trip was not validated.');
+          const finalMsg = getPolishedMessage(update.rejectionReasonCode, update.rejectionReason || 'Trip was not validated.');
+          showValidationFailure(finalMsg);
           clearCollectedMotionData();
           return;
         }
 
         setValidationStatus('error');
-        showValidationFailure(update.errorMessageSafe || 'Validation failed. Please try again.');
+        const finalMsg = getPolishedMessage(update.errorCode, update.errorMessageSafe || 'Validation failed. Please try again.');
+        showValidationFailure(finalMsg);
         clearCollectedMotionData();
       },
       { timeoutMs: MOTION_LISTENER_TIMEOUT_MS }
@@ -562,7 +565,8 @@ export default function TaskCard({ category, title, description, points, emoji, 
       cleanupValidationListener();
       setValidating(false);
       setValidationStatus('error');
-      showValidationFailure(error?.userMessage || error?.message || 'Failed to validate motion task. Please try again.');
+      const finalMsg = getPolishedMessage(error?.code, error?.userMessage || error?.message || 'Failed to validate motion task. Please try again.');
+      showValidationFailure(finalMsg);
       clearCollectedMotionData();
     }
   };
