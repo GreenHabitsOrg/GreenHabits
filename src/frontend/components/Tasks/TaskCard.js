@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, ActivityIndicator, Alert, Modal } from 'react-native';
+import { AppState, View, Text, Pressable, ActivityIndicator, Alert, Modal } from 'react-native';
 import * as Location from 'expo-location';
 import { Pedometer } from 'expo-sensors';
 import TaskInfoModal from './TaskInfoModal';
@@ -7,11 +7,11 @@ import { auth } from '../../../firebase_config/firebase';
 import { statsService } from '../../../api/Stats/statsService';
 import { userService } from '../../../api/User/userService';
 import { motionValidationService } from '../../../api/Tasks/motionValidationService';
+import { motionTrackingService } from '../../../api/Tasks/motionTrackingService';
 import styles from './Styles/TaskCardStyles';
 
-const LOCATION_UPDATE_MS = 5000;
-const LOCATION_UPDATE_METERS = 5;
 const PERMISSION_RECHECK_MS = 60000;
+const TRACKING_SYNC_MS = 4000;
 const MIN_ROUTE_POINTS = 2;
 const FALLBACK_COMPANY_ID = 'greenhabits';
 const MOTION_LISTENER_TIMEOUT_MS = 120000;
@@ -28,12 +28,14 @@ export default function TaskCard({ category, title, description, points, emoji, 
   const [stepCount, setStepCount] = useState(0);
   const [collectedPoints, setCollectedPoints] = useState(0);
 
-  const locationSubscriptionRef = useRef(null);
   const pedometerSubscriptionRef = useRef(null);
   const permissionIntervalRef = useRef(null);
+  const trackingSyncIntervalRef = useRef(null);
+  const appStateSubscriptionRef = useRef(null);
   const validationUnsubscribeRef = useRef(null);
   const activeJobIdRef = useRef(null);
   const completionLoggedRef = useRef(false);
+  const pedometerBaseRef = useRef(0);
   const routePointsRef = useRef([]);
   const mockDetectedRef = useRef(false);
 
@@ -44,22 +46,23 @@ export default function TaskCard({ category, title, description, points, emoji, 
     return () => {
       cleanupTracking();
       cleanupValidationListener();
+
+      if (appStateSubscriptionRef.current) {
+        appStateSubscriptionRef.current.remove();
+        appStateSubscriptionRef.current = null;
+      }
     };
   }, []);
 
   const clearCollectedMotionData = () => {
     routePointsRef.current = [];
     mockDetectedRef.current = false;
+    pedometerBaseRef.current = 0;
     setCollectedPoints(0);
     setStepCount(0);
   };
 
   const cleanupTracking = () => {
-    if (locationSubscriptionRef.current) {
-      locationSubscriptionRef.current.remove();
-      locationSubscriptionRef.current = null;
-    }
-
     if (pedometerSubscriptionRef.current) {
       pedometerSubscriptionRef.current.remove();
       pedometerSubscriptionRef.current = null;
@@ -68,6 +71,11 @@ export default function TaskCard({ category, title, description, points, emoji, 
     if (permissionIntervalRef.current) {
       clearInterval(permissionIntervalRef.current);
       permissionIntervalRef.current = null;
+    }
+
+    if (trackingSyncIntervalRef.current) {
+      clearInterval(trackingSyncIntervalRef.current);
+      trackingSyncIntervalRef.current = null;
     }
   };
 
@@ -104,6 +112,10 @@ export default function TaskCard({ category, title, description, points, emoji, 
       return 'Saved offline. We will retry automatically when you are back online.';
     }
 
+    if (status === 'tracking') {
+      return 'Tracking in background...';
+    }
+
     return '';
   };
 
@@ -113,6 +125,68 @@ export default function TaskCard({ category, title, description, points, emoji, 
 
   const isPermissionGranted = (permissionResult) => {
     return permissionResult?.granted === true || permissionResult?.status === 'granted';
+  };
+
+  const startPermissionMonitor = () => {
+    if (permissionIntervalRef.current) {
+      clearInterval(permissionIntervalRef.current);
+    }
+
+    permissionIntervalRef.current = setInterval(() => {
+      checkMidTaskPermissions();
+    }, PERMISSION_RECHECK_MS);
+  };
+
+  const syncTrackingStateFromStorage = async ({ silent = false } = {}) => {
+    const activeSession = await motionTrackingService.getActiveSession();
+
+    if (!activeSession) {
+      if (!silent) {
+        setIsTracking(false);
+        if (validationStatus === 'tracking') {
+          setValidationStatus('idle');
+          setValidationMessage('');
+        }
+      }
+      return null;
+    }
+
+    if (activeSession.taskId !== taskId) {
+      if (!silent && isTracking) {
+        setIsTracking(false);
+        setValidationStatus('idle');
+        setValidationMessage('');
+      }
+      return activeSession;
+    }
+
+    const routeTimeline = Array.isArray(activeSession.routeTimeline) ? activeSession.routeTimeline : [];
+    const nextStepCount =
+      Number.isInteger(activeSession.stepCount) && activeSession.stepCount >= 0
+        ? activeSession.stepCount
+        : 0;
+
+    routePointsRef.current = routeTimeline;
+    mockDetectedRef.current = activeSession.isMocked === true;
+    setCollectedPoints(routeTimeline.length);
+    setStepCount(nextStepCount);
+    setIsTracking(true);
+    setValidationStatus('tracking');
+    setValidationMessage(getStatusMessage('tracking'));
+
+    return activeSession;
+  };
+
+  const startTrackingSync = () => {
+    if (trackingSyncIntervalRef.current) {
+      clearInterval(trackingSyncIntervalRef.current);
+    }
+
+    trackingSyncIntervalRef.current = setInterval(() => {
+      syncTrackingStateFromStorage({ silent: true }).catch((error) => {
+        console.error('Failed to sync tracking session from storage:', error);
+      });
+    }, TRACKING_SYNC_MS);
   };
 
   const hasPedometerPermission = async () => {
@@ -144,16 +218,84 @@ export default function TaskCard({ category, title, description, points, emoji, 
     return isPermissionGranted(requestedPermission);
   };
 
-  const checkMidTaskPermissions = async () => {
-    const locationPermission = await Location.getForegroundPermissionsAsync();
+  const recoverStepCountFromHistory = async (startedAt, fallbackSteps) => {
+    if (typeof Pedometer.getStepCountAsync !== 'function') {
+      return fallbackSteps;
+    }
+
+    if (!Number.isFinite(Number(startedAt))) {
+      return fallbackSteps;
+    }
+
+    try {
+      const result = await Pedometer.getStepCountAsync(new Date(Number(startedAt)), new Date());
+      if (Number.isInteger(result?.steps) && result.steps > fallbackSteps) {
+        return result.steps;
+      }
+    } catch {
+      // Some platforms do not support historical pedometer totals.
+    }
+
+    return fallbackSteps;
+  };
+
+  const startPedometerTracking = async (initialSteps = 0, startedAt = Date.now()) => {
+    if (pedometerSubscriptionRef.current) {
+      pedometerSubscriptionRef.current.remove();
+      pedometerSubscriptionRef.current = null;
+    }
+
+    const recoveredSteps = await recoverStepCountFromHistory(startedAt, initialSteps);
+    pedometerBaseRef.current = recoveredSteps;
+    setStepCount(recoveredSteps);
+    await motionTrackingService.updateStepCount(recoveredSteps);
+
+    if (typeof Pedometer.watchStepCount !== 'function') {
+      return;
+    }
+
+    pedometerSubscriptionRef.current = Pedometer.watchStepCount((result) => {
+      const observedSteps = Number.isInteger(result?.steps) && result.steps >= 0 ? result.steps : 0;
+      const nextTotalSteps = pedometerBaseRef.current + observedSteps;
+
+      setStepCount(nextTotalSteps);
+      motionTrackingService.updateStepCount(nextTotalSteps).catch((error) => {
+        console.error('Failed to persist step count in tracking session:', error);
+      });
+    });
+  };
+
+  const checkMidTaskPermissions = async (options = {}) => {
+    const { silent = false } = options;
+
+    const activeSession = await motionTrackingService.getActiveSession();
+    if (!activeSession || activeSession.taskId !== taskId) {
+      return true;
+    }
+
+    const foregroundPermission = await Location.getForegroundPermissionsAsync();
+    const backgroundPermission = await Location.getBackgroundPermissionsAsync();
     const pedometerAvailable = await Pedometer.isAvailableAsync();
     const pedometerPermissionGranted = await hasPedometerPermission();
 
-    if (!isPermissionGranted(locationPermission) || !pedometerAvailable || !pedometerPermissionGranted) {
+    const hasLocationPermissions =
+      isPermissionGranted(foregroundPermission) && isPermissionGranted(backgroundPermission);
+
+    if (!hasLocationPermissions || !pedometerAvailable || !pedometerPermissionGranted) {
+      await motionTrackingService.abandonTrackingSession();
       cleanupTracking();
       setIsTracking(false);
+      clearCollectedMotionData();
       setValidationStatus('idle');
-      Alert.alert('Tracking Stopped', 'Permissions were revoked during tracking. Start again to continue.');
+      setValidationMessage('');
+
+      if (!silent) {
+        Alert.alert(
+          'Tracking Stopped',
+          'Permissions were revoked during tracking. Enable foreground, background location, and motion permissions, then start again.'
+        );
+      }
+
       return false;
     }
 
@@ -168,9 +310,27 @@ export default function TaskCard({ category, title, description, points, emoji, 
     }
 
     try {
-      const locationPermission = await Location.requestForegroundPermissionsAsync();
-      if (!isPermissionGranted(locationPermission)) {
+      const activeSession = await motionTrackingService.getActiveSession();
+      if (activeSession && activeSession.taskId !== taskId) {
+        Alert.alert(
+          'Tracking Already Active',
+          'Another motion task is currently tracking. Stop it before starting a new one.'
+        );
+        return;
+      }
+
+      const foregroundPermission = await Location.requestForegroundPermissionsAsync();
+      if (!isPermissionGranted(foregroundPermission)) {
         Alert.alert('Permission Required', 'Location permission is required for motion validation.');
+        return;
+      }
+
+      const backgroundPermission = await Location.requestBackgroundPermissionsAsync();
+      if (!isPermissionGranted(backgroundPermission)) {
+        Alert.alert(
+          'Background Permission Required',
+          'Background location permission is required so tracking continues when the app is minimized or the phone is locked.'
+        );
         return;
       }
 
@@ -194,41 +354,32 @@ export default function TaskCard({ category, title, description, points, emoji, 
       setValidationMessage('');
       setValidationStatus('tracking');
 
-      locationSubscriptionRef.current = await Location.watchPositionAsync(
-        {
-          accuracy: Location.Accuracy.High,
-          timeInterval: LOCATION_UPDATE_MS,
-          distanceInterval: LOCATION_UPDATE_METERS,
-        },
-        (location) => {
-          const point = {
-            latitude: location.coords.latitude,
-            longitude: location.coords.longitude,
-            timestamp: location.timestamp || Date.now(),
-          };
-
-          routePointsRef.current = [...routePointsRef.current, point];
-          setCollectedPoints(routePointsRef.current.length);
-
-          if (location.mocked === true) {
-            mockDetectedRef.current = true;
-          }
-        }
-      );
-
-      pedometerSubscriptionRef.current = Pedometer.watchStepCount((result) => {
-        setStepCount(result.steps || 0);
+      const startedSession = await motionTrackingService.startTrackingSession({
+        taskId,
+        userId: user.uid,
       });
 
-      permissionIntervalRef.current = setInterval(() => {
-        checkMidTaskPermissions();
-      }, PERMISSION_RECHECK_MS);
+      await motionTrackingService.ensureLocationUpdatesRunning();
+      await syncTrackingStateFromStorage({ silent: true });
+      await startPedometerTracking(startedSession?.stepCount || 0, startedSession?.startedAt || Date.now());
+      startPermissionMonitor();
+      startTrackingSync();
 
       setIsTracking(true);
+      setValidationMessage(getStatusMessage('tracking'));
     } catch (error) {
       console.error('Error starting motion tracking:', error);
       cleanupTracking();
-      Alert.alert('Error', 'Unable to start motion tracking. Please try again.');
+
+      if (error?.code === 'active_session_exists') {
+        Alert.alert(
+          'Tracking Already Active',
+          'Another motion task is currently tracking. Stop it before starting a new one.'
+        );
+        return;
+      }
+
+      Alert.alert('Error', 'Unable to start background motion tracking. Please try again.');
     }
   };
 
@@ -339,12 +490,33 @@ export default function TaskCard({ category, title, description, points, emoji, 
       return;
     }
 
+    let trackingSnapshot = null;
+
+    try {
+      trackingSnapshot = await motionTrackingService.stopTrackingSession();
+    } catch (stopError) {
+      console.error('Error while stopping background tracking session:', stopError);
+    }
+
     cleanupTracking();
     setIsTracking(false);
 
-    const routePoints = routePointsRef.current;
+    const routePoints = Array.isArray(trackingSnapshot?.routeTimeline)
+      ? trackingSnapshot.routeTimeline
+      : routePointsRef.current;
+    const trackedStepCount =
+      Number.isInteger(trackingSnapshot?.stepCount) && trackingSnapshot.stepCount >= 0
+        ? trackingSnapshot.stepCount
+        : stepCount;
+
+    routePointsRef.current = routePoints;
+    mockDetectedRef.current = trackingSnapshot?.isMocked === true || mockDetectedRef.current;
+    setCollectedPoints(routePoints.length);
+    setStepCount(trackedStepCount);
+
     if (routePoints.length < MIN_ROUTE_POINTS) {
       Alert.alert('Not enough data', 'Move a bit more before stopping so we can validate the trip.');
+      clearCollectedMotionData();
       return;
     }
 
@@ -366,8 +538,8 @@ export default function TaskCard({ category, title, description, points, emoji, 
         taskId,
         taskType: 'motion',
         routeTimeline,
-        stepCount,
-        isMocked: mockDetectedRef.current,
+        stepCount: trackedStepCount,
+        isMocked: trackingSnapshot?.isMocked === true || mockDetectedRef.current,
       });
 
       clearCollectedMotionData();
@@ -394,6 +566,71 @@ export default function TaskCard({ category, title, description, points, emoji, 
       clearCollectedMotionData();
     }
   };
+
+  useEffect(() => {
+    if (!isMotionTask) {
+      return undefined;
+    }
+
+    let isCancelled = false;
+
+    const bootstrapActiveSession = async () => {
+      const activeSession = await motionTrackingService.getActiveSession();
+      if (!activeSession || activeSession.taskId !== taskId || isCancelled) {
+        return;
+      }
+
+      const permissionsStillGranted = await checkMidTaskPermissions({ silent: true });
+      if (!permissionsStillGranted || isCancelled) {
+        return;
+      }
+
+      await motionTrackingService.ensureLocationUpdatesRunning();
+
+      const syncedSession = await syncTrackingStateFromStorage({ silent: true });
+      if (!syncedSession || isCancelled) {
+        return;
+      }
+
+      await startPedometerTracking(
+        syncedSession.stepCount || 0,
+        syncedSession.startedAt || Date.now()
+      );
+      startPermissionMonitor();
+      startTrackingSync();
+    };
+
+    bootstrapActiveSession().catch((error) => {
+      console.error('Failed to restore active background tracking session:', error);
+    });
+
+    if (appStateSubscriptionRef.current) {
+      appStateSubscriptionRef.current.remove();
+    }
+
+    appStateSubscriptionRef.current = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') {
+        return;
+      }
+
+      checkMidTaskPermissions({ silent: true }).catch((error) => {
+        console.error('Failed mid-session permission check on app resume:', error);
+      });
+
+      syncTrackingStateFromStorage({ silent: true }).catch((error) => {
+        console.error('Failed to sync tracking state on app resume:', error);
+      });
+    });
+
+    return () => {
+      isCancelled = true;
+
+      if (appStateSubscriptionRef.current) {
+        appStateSubscriptionRef.current.remove();
+        appStateSubscriptionRef.current = null;
+      }
+    };
+  }, [isMotionTask, taskId]);
 
   const handleActionPress = async () => {
     if (validating) {
