@@ -420,7 +420,7 @@ export default function TaskCard({ category, title, description, points, emoji, 
     }
   };
 
-  const startValidationListener = (jobId, userId) => {
+  const startValidationListener = (jobId) => {
     cleanupValidationListener();
     activeJobIdRef.current = jobId;
 
@@ -449,13 +449,8 @@ export default function TaskCard({ category, title, description, points, emoji, 
 
           if (!completionLoggedRef.current) {
             completionLoggedRef.current = true;
-            try {
-              await statsService.logTaskCompletion(userId, taskId);
-              if (onTaskCompleted) {
-                onTaskCompleted();
-              }
-            } catch (error) {
-              console.error('Error logging validated motion task completion:', error);
+            if (onTaskCompleted) {
+              onTaskCompleted();
             }
           }
 
@@ -559,7 +554,7 @@ export default function TaskCard({ category, title, description, points, emoji, 
         throw new Error('Validation request failed: missing jobId.');
       }
 
-      startValidationListener(submitResult.jobId, user.uid);
+      startValidationListener(submitResult.jobId);
     } catch (error) {
       console.error('Error in motion validation flow:', error);
       cleanupValidationListener();

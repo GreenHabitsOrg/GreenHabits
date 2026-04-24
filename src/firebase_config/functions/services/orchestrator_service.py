@@ -356,6 +356,7 @@ def process_validation_job_document_created(event: firestore_fn.Event[Any]) -> N
 			user_id=parsed["user_id"],
 			points_delta=points_earned,
 			co2_delta_kg=co2_saved_kg,
+			task_id=task_id,
 			trip_payload={
 				"user_id": parsed["user_id"],
 				"company_id": parsed["company_id"],
