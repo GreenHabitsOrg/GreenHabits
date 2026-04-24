@@ -3,6 +3,17 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(async () => undefined),
 }));
 
+const mockNetInfoAddEventListener = jest.fn();
+const mockNetInfoFetch = jest.fn();
+
+jest.mock('@react-native-community/netinfo', () => ({
+  __esModule: true,
+  default: {
+    addEventListener: (...args) => mockNetInfoAddEventListener(...args),
+    fetch: (...args) => mockNetInfoFetch(...args),
+  },
+}));
+
 jest.mock('../../../firebase_config/firebase', () => ({
   db: {},
 }));
@@ -21,6 +32,29 @@ import { motionValidationService } from '../motionValidationService';
 import { onSnapshot } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+const MOTION_QUEUE_STORAGE_KEY = 'motion_validation_queue_v1';
+const RECONNECT_FLUSH_DELAY_MS = 750;
+
+function createValidPayload() {
+  return {
+    userId: 'u1',
+    companyId: 'c1',
+    taskId: 't1',
+    taskType: 'motion',
+    routeTimeline: [
+      { latitude: 10, longitude: 20, timestamp: 1000 },
+      { latitude: 11, longitude: 21, timestamp: 2000 },
+    ],
+    stepCount: 500,
+    isMocked: false,
+  };
+}
+
+async function flushPromises() {
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
 function makeSnapshot(statusPayload) {
   return {
     exists: () => true,
@@ -29,9 +63,42 @@ function makeSnapshot(statusPayload) {
 }
 
 describe('motionValidationService R2 listener contract', () => {
+  let storage;
+  let netInfoListener;
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useRealTimers();
+
+    storage = {};
+    netInfoListener = null;
+
+    global.fetch = jest.fn();
+
+    AsyncStorage.getItem.mockImplementation(async (key) =>
+      Object.prototype.hasOwnProperty.call(storage, key) ? storage[key] : null
+    );
+    AsyncStorage.setItem.mockImplementation(async (key, value) => {
+      storage[key] = value;
+    });
+
+    mockNetInfoAddEventListener.mockImplementation((listener) => {
+      netInfoListener = listener;
+      return jest.fn();
+    });
+    mockNetInfoFetch.mockResolvedValue({
+      isConnected: false,
+      isInternetReachable: false,
+    });
+
+    jest.spyOn(console, 'info').mockImplementation(() => {});
+
+    motionValidationService.stopQueueAutoRetry();
+  });
+
+  afterEach(() => {
+    motionValidationService.stopQueueAutoRetry();
+    jest.restoreAllMocks();
   });
 
   test('subscribeToValidationJob emits pending/validating/validated and auto-cleans up', () => {
@@ -165,18 +232,113 @@ describe('motionValidationService R2 listener contract', () => {
   test('submitValidation queues payload when submit fails with network_error', async () => {
     global.fetch = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'));
 
-    const result = await motionValidationService.submitValidation({
-      userId: 'u1',
-      companyId: 'c1',
-      taskId: 't1',
-      startArray: [{ latitude: 10, longitude: 20, timestamp: 1000 }],
-      stopArray: [{ latitude: 11, longitude: 21, timestamp: 2000 }],
-      stepCount: 500,
-      isMocked: false,
-    });
+    const result = await motionValidationService.submitValidation(createValidPayload());
 
     expect(result.queued).toBe(true);
     expect(result.status).toBe('queued');
+    expect(result.reason).toContain('retry automatically');
     expect(AsyncStorage.setItem).toHaveBeenCalledTimes(1);
+
+    const queue = JSON.parse(storage[MOTION_QUEUE_STORAGE_KEY]);
+    expect(queue).toHaveLength(1);
+    expect(queue[0].state).toBe('queued');
+    expect(queue[0].attemptCount).toBe(0);
+  });
+
+  test('auto-flushes queued payload when internet reconnects', async () => {
+    jest.useFakeTimers();
+
+    global.fetch = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({
+        status: 202,
+        json: async () => ({
+          status: 'accepted',
+          jobId: 'job-after-reconnect',
+        }),
+      });
+
+    const result = await motionValidationService.submitValidation(createValidPayload());
+
+    expect(result.queued).toBe(true);
+    expect(typeof netInfoListener).toBe('function');
+
+    netInfoListener({ isConnected: false, isInternetReachable: false });
+    netInfoListener({ isConnected: true, isInternetReachable: true });
+
+    jest.advanceTimersByTime(RECONNECT_FLUSH_DELAY_MS + 50);
+    await flushPromises();
+    await motionValidationService.flushQueuedValidations({ trigger: 'phase6_reconnect_assert' });
+
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+
+    const queueStatus = await motionValidationService.getOfflineQueueStatus();
+    expect(queueStatus.activeCount).toBe(0);
+    expect(queueStatus.failedTerminalCount).toBe(0);
+  });
+
+  test('applies backoff and marks queue item failed-terminal after max retries', async () => {
+    jest.useFakeTimers();
+
+    global.fetch = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await motionValidationService.submitValidation(createValidPayload());
+    await motionValidationService.flushQueuedValidations({ trigger: 'phase6_retry_1' });
+
+    let queue = JSON.parse(storage[MOTION_QUEUE_STORAGE_KEY]);
+    expect(queue).toHaveLength(1);
+    expect(queue[0].state).toBe('queued');
+    expect(queue[0].attemptCount).toBe(1);
+    expect(queue[0].nextAttemptAt).toBeGreaterThan(Date.now());
+
+    await motionValidationService.flushQueuedValidations({ trigger: 'phase6_retry_2' });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+
+    queue = JSON.parse(storage[MOTION_QUEUE_STORAGE_KEY]);
+    queue[0].attemptCount = 4;
+    queue[0].nextAttemptAt = Date.now() - 1;
+    storage[MOTION_QUEUE_STORAGE_KEY] = JSON.stringify(queue);
+
+    await motionValidationService.flushQueuedValidations({ trigger: 'phase6_retry_limit' });
+
+    const queueStatus = await motionValidationService.getOfflineQueueStatus();
+    expect(queueStatus.activeCount).toBe(0);
+    expect(queueStatus.failedTerminalCount).toBe(1);
+
+    queue = JSON.parse(storage[MOTION_QUEUE_STORAGE_KEY]);
+    expect(queue[0].state).toBe('failed-terminal');
+    expect(queue[0].terminalReason).toBe('max_retries_exceeded');
+  });
+
+  test('marks very old queued item as failed-terminal without submitting', async () => {
+    const now = Date.now();
+    storage[MOTION_QUEUE_STORAGE_KEY] = JSON.stringify([
+      {
+        id: 'stale-item',
+        payload: createValidPayload(),
+        state: 'queued',
+        queuedAt: now - (24 * 60 * 60 * 1000 + 1000),
+        nextAttemptAt: now,
+        attemptCount: 0,
+        lastAttemptAt: null,
+        terminalAt: null,
+        terminalReason: null,
+        lastErrorCode: null,
+        lastErrorMessage: null,
+      },
+    ]);
+
+    await motionValidationService.flushQueuedValidations({ trigger: 'phase6_stale' });
+
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    const queueStatus = await motionValidationService.getOfflineQueueStatus();
+    expect(queueStatus.activeCount).toBe(0);
+    expect(queueStatus.failedTerminalCount).toBe(1);
+
+    const queue = JSON.parse(storage[MOTION_QUEUE_STORAGE_KEY]);
+    expect(queue[0].state).toBe('failed-terminal');
+    expect(queue[0].terminalReason).toBe('stale_item');
   });
 });
