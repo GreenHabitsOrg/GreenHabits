@@ -61,5 +61,8 @@ logs
 .claude/
 .gemini/
 
+# Local analysis artifacts
+.local/
+
 # OS
 Thumbs.db
