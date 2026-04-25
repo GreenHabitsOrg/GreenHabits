@@ -55,6 +55,13 @@ logs
 *.log
 *.hprof
 
+# Build artifacts
+build_info.json
+eas_log_*.txt
+
+# Local tooling data
+.local/
+
 # AI tooling
 .agent/
 .agents/
