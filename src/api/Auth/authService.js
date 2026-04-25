@@ -1,8 +1,7 @@
 import {auth,db} from "../../firebase_config/firebase";
+import { Platform } from "react-native";
 import { createUserWithEmailAndPassword,
          signInWithEmailAndPassword,
-         GoogleAuthProvider,
-         signInWithPopup,
          signOut,
          updateProfile
 } from "firebase/auth";
@@ -97,11 +96,17 @@ export async function loginUserWithEmail(email, password) {
     }
 }
 
-const provider = new GoogleAuthProvider();
-
 export async function loginUserWithGoogle() {
     try {
         console.log("[authService] Google login");
+
+        if (Platform.OS !== "web") {
+            throw new Error("Google login is not configured for native builds yet. Please use email/password login.");
+        }
+
+        const { GoogleAuthProvider, signInWithPopup } = await import("firebase/auth");
+        const provider = new GoogleAuthProvider();
+
         const object = await signInWithPopup(auth, provider);
         const user = object.user;
 
