@@ -55,12 +55,6 @@ logs
 *.log
 *.hprof
 
-# AI tooling
-.agent/
-.agents/
-.claude/
-.gemini/
-
 # Local analysis artifacts
 .local/
 
