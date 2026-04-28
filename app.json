@@ -16,7 +16,8 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "GreenHabits uses your location during walking tasks to validate sustainable movement.",
-        "NSMotionUsageDescription": "GreenHabits uses motion data to count steps during walking tasks."
+        "NSMotionUsageDescription": "GreenHabits uses motion data to count steps during walking tasks.",
+        "NSCameraUsageDescription": "GreenHabits uses your camera to capture photos that validate eco-friendly tasks."
       }
     },
     "android": {
@@ -30,7 +31,8 @@
         "ACCESS_FINE_LOCATION",
         "ACTIVITY_RECOGNITION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.CAMERA"
       ],
       "package": "com.dragosbraicu9.GreenHabits"
     },
@@ -39,6 +41,13 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "GreenHabits uses your location during walking tasks to validate sustainable movement."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "GreenHabits uses your camera to capture photos that validate eco-friendly tasks.",
+          "photosPermission": "GreenHabits accesses your photos to submit them for validation."
         }
       ]
     ],

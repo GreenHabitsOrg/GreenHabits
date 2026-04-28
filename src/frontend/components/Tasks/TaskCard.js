@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator, Alert, Modal } from 'react-native';
 import * as Location from 'expo-location';
+import * as ImagePicker from 'expo-image-picker';
 import { Pedometer } from 'expo-sensors';
 import TaskInfoModal from './TaskInfoModal';
 import { auth } from '../../../firebase_config/firebase';
 import { statsService } from '../../../api/Stats/statsService';
 import { userService } from '../../../api/User/userService';
 import { motionValidationService } from '../../../api/Tasks/motionValidationService';
+import { visualValidationService } from '../../../api/VisualValidation/visualValidationService';
 import styles from './Styles/TaskCardStyles';
 
 const LOCATION_UPDATE_MS = 5000;
@@ -39,6 +41,7 @@ export default function TaskCard({ category, title, description, points, emoji, 
 
   const normalizedTaskType = typeof taskType === 'string' ? taskType.trim().toLowerCase() : '';
   const isMotionTask = normalizedTaskType === 'motion';
+  const isVisionTask = normalizedTaskType === 'vision';
 
   useEffect(() => {
     return () => {
@@ -276,6 +279,116 @@ export default function TaskCard({ category, title, description, points, emoji, 
     }
   };
 
+  const formatConfidencePercent = (confidence) => {
+    if (typeof confidence !== 'number' || !Number.isFinite(confidence)) {
+      return null;
+    }
+    return `${Math.round(Math.max(0, Math.min(1, confidence)) * 100)}%`;
+  };
+
+  const validateVisionTask = async () => {
+    const user = auth.currentUser;
+    if (!user) {
+      Alert.alert('Error', 'You must be logged in to validate tasks');
+      return;
+    }
+
+    const cameraPermission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!isPermissionGranted(cameraPermission)) {
+      Alert.alert('Permission Required', 'Camera permission is required to validate this task.');
+      return;
+    }
+
+    let captureResult;
+    try {
+      captureResult = await ImagePicker.launchCameraAsync({
+        base64: true,
+        quality: 0.7,
+        allowsEditing: false,
+        exif: false,
+      });
+    } catch (error) {
+      console.error('Error launching camera for vision task:', error);
+      Alert.alert('Error', 'Could not open the camera. Please try again.');
+      return;
+    }
+
+    if (captureResult?.canceled) {
+      return;
+    }
+
+    const asset = captureResult?.assets?.[0];
+    if (!asset?.base64) {
+      Alert.alert('Error', 'Could not read the captured photo. Please try again.');
+      return;
+    }
+
+    const mediaType = asset.mimeType || 'image/jpeg';
+
+    setValidating(true);
+    setValidationStatus('validating');
+    setValidationMessage('Analyzing your photo...');
+    setValidationError('');
+
+    try {
+      const verdict = await visualValidationService.validateImage(
+        asset.base64,
+        description || title || '',
+        { mediaType }
+      );
+
+      const confidencePercent = formatConfidencePercent(verdict.confidence);
+
+      if (verdict.decision === 'approved') {
+        try {
+          await statsService.logTaskCompletion(user.uid, taskId);
+          if (onTaskCompleted) {
+            onTaskCompleted();
+          }
+        } catch (error) {
+          console.error('Error logging vision task completion:', error);
+        }
+
+        setValidationStatus('validated');
+        setValidationMessage('');
+        openSuccessModal({
+          isMotion: false,
+          earnedPoints: points || 0,
+          savedCo2Kg: co2 || 0,
+          distanceKm: null,
+          verdictReasoning: verdict.reasoning,
+          verdictConfidence: confidencePercent,
+        });
+        return;
+      }
+
+      const reasoningSuffix = confidencePercent
+        ? `\n\n(${confidencePercent} încredere)`
+        : '';
+
+      if (verdict.decision === 'rejected') {
+        setValidationStatus('rejected');
+        showValidationFailure(`${verdict.reasoning}${reasoningSuffix}`);
+        return;
+      }
+
+      setValidationStatus('error');
+      setValidationMessage('');
+      Alert.alert(
+        'Verdict incert',
+        `${verdict.reasoning}${reasoningSuffix}`
+      );
+    } catch (error) {
+      console.error('Error in vision validation flow:', error);
+      setValidationStatus('error');
+      showValidationFailure(
+        error?.userMessage || error?.message || 'Failed to validate photo. Please try again.'
+      );
+    } finally {
+      setValidating(false);
+    }
+  };
+
   const startValidationListener = (jobId, userId) => {
     cleanupValidationListener();
     activeJobIdRef.current = jobId;
@@ -409,6 +522,11 @@ export default function TaskCard({ category, title, description, points, emoji, 
       return;
     }
 
+    if (isVisionTask) {
+      await validateVisionTask();
+      return;
+    }
+
     if (!isMotionTask) {
       await completeNonMotionTask();
       return;
@@ -484,7 +602,11 @@ export default function TaskCard({ category, title, description, points, emoji, 
                 <ActivityIndicator size="small" color="#F5EFE6" />
               ) : (
                 <Text style={styles.validateText}>
-                  {isMotionTask ? (isTracking ? 'Stop & Validate' : 'Start Walk') : 'Complete'}
+                  {isMotionTask
+                    ? (isTracking ? 'Stop & Validate' : 'Start Walk')
+                    : isVisionTask
+                      ? 'Take Photo'
+                      : 'Complete'}
                 </Text>
               )}
             </Pressable>
@@ -509,6 +631,12 @@ export default function TaskCard({ category, title, description, points, emoji, 
             )}
             {typeof successResult?.distanceKm === 'number' && (
               <Text style={styles.successSecondaryValue}>Distance: {successResult.distanceKm.toFixed(2)} km</Text>
+            )}
+            {!!successResult?.verdictReasoning && (
+              <Text style={styles.successSecondaryValue}>{successResult.verdictReasoning}</Text>
+            )}
+            {!!successResult?.verdictConfidence && (
+              <Text style={styles.successSecondaryValue}>{successResult.verdictConfidence} încredere</Text>
             )}
             <Pressable style={styles.successActionButton} onPress={() => setShowSuccessModal(false)}>
               <Text style={styles.successActionText}>Awesome</Text>
