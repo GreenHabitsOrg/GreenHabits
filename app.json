@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -57,8 +57,9 @@
     },
     "extra": {
       "eas": {
-        "projectId": "dfdbeada-0344-4dfa-9770-7059151ce565"
+        "projectId": "c0d55d6c-e22d-4747-9de9-e9a5e1cadf6f"
       }
-    }
+    },
+    "owner": "snif6921"
   }
 }

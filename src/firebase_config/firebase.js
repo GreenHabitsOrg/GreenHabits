@@ -19,6 +19,25 @@ const firebaseConfig = {
   messagingSenderId: FIREBASE_MESSAGING_SENDER_ID,
   appId: FIREBASE_APP_ID
 };
+
+const requiredConfigKeys = [
+  "apiKey",
+  "authDomain",
+  "projectId",
+  "storageBucket",
+  "messagingSenderId",
+  "appId"
+];
+
+const missingFirebaseKeys = requiredConfigKeys.filter(
+  (key) => !firebaseConfig[key] || String(firebaseConfig[key]).trim() === ""
+);
+
+if (missingFirebaseKeys.length > 0) {
+  const errorMessage = `[firebase] Missing required config keys: ${missingFirebaseKeys.join(", ")}`;
+  console.error(errorMessage);
+  throw new Error(errorMessage);
+}
   
 const app = initializeApp(firebaseConfig);
 
