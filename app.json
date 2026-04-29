@@ -16,6 +16,11 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "GreenHabits uses your location during walking tasks to validate sustainable movement.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "GreenHabits uses your location in the background during active walking tasks so tracking continues when the app is minimized or the phone is locked.",
+        "NSLocationAlwaysUsageDescription": "GreenHabits uses your location in the background during active walking tasks so tracking continues when the app is minimized or the phone is locked.",
+        "UIBackgroundModes": [
+          "location"
+        ],
         "NSMotionUsageDescription": "GreenHabits uses motion data to count steps during walking tasks."
       }
     },
@@ -26,11 +31,12 @@
       },
       "edgeToEdgeEnabled": true,
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
-        "ACTIVITY_RECOGNITION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.ACTIVITY_RECOGNITION"
       ],
       "package": "com.dragosbraicu9.GreenHabits"
     },
@@ -38,7 +44,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "GreenHabits uses your location during walking tasks to validate sustainable movement."
+          "locationWhenInUsePermission": "GreenHabits uses your location during walking tasks to validate sustainable movement.",
+          "locationAlwaysAndWhenInUsePermission": "GreenHabits uses your location in the background during active walking tasks so tracking continues when the app is minimized or the phone is locked.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ]
     ],

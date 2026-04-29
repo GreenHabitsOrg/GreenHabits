@@ -1,3 +1,4 @@
+from datetime import date, datetime, timezone
 from typing import Any, Dict, Optional
 
 import firebase_admin
@@ -23,6 +24,8 @@ TRIP_LOG_ALLOWED_FIELDS = {
 }
 
 VALIDATION_JOB_EPHEMERAL_FIELDS = {
+	"routeTimeline",
+	"payloadShape",
 	"gpsStartArray",
 	"gpsStopArray",
 	"stepCount",
@@ -41,6 +44,53 @@ def get_firestore_client():
 	if _db is None:
 		_db = firestore.client()
 	return _db
+
+
+def _to_utc_date(value: Any) -> Optional[date]:
+	if value is None:
+		return None
+
+	if hasattr(value, "to_datetime"):
+		try:
+			value = value.to_datetime()
+		except Exception:
+			return None
+
+	if not isinstance(value, datetime):
+		return None
+
+	if value.tzinfo is None:
+		value = value.replace(tzinfo=timezone.utc)
+	else:
+		value = value.astimezone(timezone.utc)
+
+	return value.date()
+
+
+def _calculate_streak_values(stats: Dict[str, Any]) -> Dict[str, int]:
+	today = datetime.now(timezone.utc).date()
+	last_activity_date = _to_utc_date(stats.get("lastActivityDate"))
+
+	current_streak = int(stats.get("currentStreak", 0) or 0)
+	longest_streak = int(stats.get("longestStreak", 0) or 0)
+
+	if last_activity_date is None:
+		new_current_streak = 1
+	else:
+		days_diff = (today - last_activity_date).days
+		if days_diff <= 0:
+			new_current_streak = max(current_streak, 1)
+		elif days_diff == 1:
+			new_current_streak = max(current_streak, 0) + 1
+		else:
+			new_current_streak = 1
+
+	new_longest_streak = max(longest_streak, new_current_streak)
+
+	return {
+		"current_streak": new_current_streak,
+		"longest_streak": new_longest_streak,
+	}
 
 
 def upsert_user_impact(
@@ -142,13 +192,17 @@ def apply_validated_effects_once(
 	user_id: str,
 	points_delta: int,
 	co2_delta_kg: float,
+	task_id: Optional[str],
 	trip_payload: Dict[str, Any],
 ) -> Dict[str, Any]:
-	"""Apply user impact and permanent trip log exactly once for a validated job."""
+	"""Apply validated rewards exactly once across all authoritative collections."""
 	db = get_firestore_client()
 	job_ref = db.collection("validation_jobs").document(job_id)
 	user_ref = db.collection("companies").document(company_id).collection("users").document(user_id)
+	app_user_ref = db.collection("users").document(user_id)
+	task_completion_ref = app_user_ref.collection("taskCompletions").document(job_id)
 	trip_ref = db.collection("trip_logs").document(job_id)
+	completion_date = datetime.now(timezone.utc).date().isoformat()
 
 	filtered_trip_payload = {
 		key: value
@@ -161,14 +215,30 @@ def apply_validated_effects_once(
 	def _apply_once(transaction):
 		job_snapshot = job_ref.get(transaction=transaction)
 		if not job_snapshot.exists:
-			return {"applied": False, "trip_log_id": None}
+			return {"applied": False, "trip_log_id": None, "task_completion_id": None}
 
 		job_data = job_snapshot.to_dict() or {}
 		if job_data.get("status") != "validated":
-			return {"applied": False, "trip_log_id": job_data.get("tripLogId")}
+			return {
+				"applied": False,
+				"trip_log_id": job_data.get("tripLogId"),
+				"task_completion_id": job_data.get("taskCompletionId"),
+			}
 
 		if job_data.get("effectsApplied") is True:
-			return {"applied": False, "trip_log_id": job_data.get("tripLogId")}
+			return {
+				"applied": False,
+				"trip_log_id": job_data.get("tripLogId"),
+				"task_completion_id": job_data.get("taskCompletionId"),
+			}
+
+		app_user_snapshot = app_user_ref.get(transaction=transaction)
+		app_user_data = app_user_snapshot.to_dict() if app_user_snapshot.exists else {}
+		stats = app_user_data.get("stats") or {}
+
+		xp_total = int(stats.get("xp", 0) or 0) + int(points_delta)
+		new_level = max(1, (xp_total // 100) + 1)
+		streak_values = _calculate_streak_values(stats)
 
 		transaction.set(
 			user_ref,
@@ -181,6 +251,42 @@ def apply_validated_effects_once(
 			merge=True,
 		)
 
+		transaction.set(
+			app_user_ref,
+			{
+				"uid": user_id,
+				"updatedAt": firestore.SERVER_TIMESTAMP,
+				"stats": {
+					"totalPoints": firestore.Increment(points_delta),
+					"availablePoints": firestore.Increment(points_delta),
+					"xp": firestore.Increment(points_delta),
+					"level": new_level,
+					"completedHabits": firestore.Increment(1),
+					"completedToday": firestore.Increment(1),
+					"carbonSaved": firestore.Increment(co2_delta_kg),
+					"currentStreak": streak_values["current_streak"],
+					"longestStreak": streak_values["longest_streak"],
+					"lastActivityDate": firestore.SERVER_TIMESTAMP,
+				},
+			},
+			merge=True,
+		)
+
+		transaction.set(
+			task_completion_ref,
+			{
+				"taskId": task_id or "",
+				"completedAt": firestore.SERVER_TIMESTAMP,
+				"date": completion_date,
+				"status": "validated",
+				"validationJobId": job_id,
+				"source": "motion_validation_backend",
+				"pointsEarned": int(points_delta),
+				"co2SavedKg": float(co2_delta_kg),
+			},
+			merge=True,
+		)
+
 		transaction.set(trip_ref, filtered_trip_payload, merge=True)
 
 		transaction.update(
@@ -189,10 +295,17 @@ def apply_validated_effects_once(
 				"effectsApplied": True,
 				"effectsAppliedAt": firestore.SERVER_TIMESTAMP,
 				"tripLogId": trip_ref.id,
+				"taskCompletionId": task_completion_ref.id,
+				"mobileStatsSynced": True,
+				"mobileStatsSyncedAt": firestore.SERVER_TIMESTAMP,
 			},
 		)
 
-		return {"applied": True, "trip_log_id": trip_ref.id}
+		return {
+			"applied": True,
+			"trip_log_id": trip_ref.id,
+			"task_completion_id": task_completion_ref.id,
+		}
 
 	apply_result = _apply_once(db.transaction())
 
@@ -204,6 +317,18 @@ def apply_validated_effects_once(
 	apply_result["user_totals"] = {
 		"points_total": int(user_data.get("points", 0)),
 		"co2_saved_kg_total": float(user_data.get("co2_saved_kg_total", 0.0)),
+	}
+
+	app_user_snapshot = app_user_ref.get()
+	app_user_data = app_user_snapshot.to_dict() if app_user_snapshot.exists else {}
+	stats = app_user_data.get("stats") or {}
+	apply_result["app_user_stats"] = {
+		"totalPoints": int(stats.get("totalPoints", 0) or 0),
+		"availablePoints": int(stats.get("availablePoints", 0) or 0),
+		"carbonSaved": float(stats.get("carbonSaved", 0.0) or 0.0),
+		"currentStreak": int(stats.get("currentStreak", 0) or 0),
+		"longestStreak": int(stats.get("longestStreak", 0) or 0),
+		"completedHabits": int(stats.get("completedHabits", 0) or 0),
 	}
 
 	return apply_result

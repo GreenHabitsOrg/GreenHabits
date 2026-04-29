@@ -9,6 +9,7 @@ import { AuthProvider, useAuthContext } from './src/context/AuthContext';
 import MainScreen from "./src/frontend/page/MainScreen";
 import Auth from "./src/frontend/page/Auth";
 import Redeem from "./src/frontend/page/Redeem";
+import './src/api/Tasks/motionTrackingService';
 
 const Stack = createNativeStackNavigator();
 

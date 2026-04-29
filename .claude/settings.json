@@ -1,0 +1,70 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); content=$(echo \"$input\" | jq -r '.tool_input.content // .tool_input.new_string // \"\"'); [ -z \"$content\" ] && exit 0; if echo \"$content\" | grep -qE '(-----BEGIN.{0,30}PRIVATE KEY|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|sk-[a-zA-Z0-9]{32,}|ghp_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{59,}|(password|secret|token|api_key)[[:space:]]*=[[:space:]]*[^[:space:]]{8,})'; then echo '{\"continue\":false,\"stopReason\":\"Secret or credential pattern detected. Remove sensitive data before writing.\"}'; exit 2; fi",
+            "statusMessage": "Scanning for secrets"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath' | { read -r f; prettier --write \"$f\" 2>/dev/null || true; }",
+            "statusMessage": "Formatting with Prettier"
+          },
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath' | { read -r f; echo \"$f\" | grep -qE '\\.(ts|tsx|js|jsx)$' && npx tsc --noEmit 2>&1 | head -20 || true; }",
+            "statusMessage": "Type checking"
+          },
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath' | { read -r f; if echo \"$f\" | grep -qE '\\.(test|spec)\\.(ts|tsx|js|jsx)$'; then base=$(basename \"$f\" | sed 's/\\.[^.]*$//'); npm test -- --testPathPattern=\"$base\" 2>/dev/null || true; fi; }",
+            "statusMessage": "Running related tests"
+          },
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // \"\"' | { read -r f; echo \"$f\" | grep -qE '\\.(js|jsx|ts|tsx)$' && npx eslint \"$f\" 2>&1 | head -30 || true; }",
+            "statusMessage": "Running ESLint"
+          },
+          {
+            "type": "command",
+            "command": "input=$(cat); file=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"'); [ -z \"$file\" ] && exit 0; base=$(basename \"$file\"); case \"$base\" in package.json|package-lock.json|yarn.lock) result=$(npm audit --audit-level=high 2>&1); rc=$?; [ $rc -ne 0 ] && jq -n --arg r \"$result\" '{\"decision\":\"block\",\"reason\":\"npm audit found HIGH/CRITICAL vulnerabilities. Fix before continuing.\",\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":$r}}' && exit 2 ;; requirements.txt|Pipfile.lock) result=$(pip-audit 2>&1); rc=$?; [ $rc -ne 0 ] && jq -n --arg r \"$result\" '{\"decision\":\"block\",\"reason\":\"pip-audit found vulnerabilities.\",\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":$r}}' && exit 2 ;; Cargo.toml|Cargo.lock) result=$(cargo audit 2>&1); rc=$?; [ $rc -ne 0 ] && jq -n --arg r \"$result\" '{\"decision\":\"block\",\"reason\":\"cargo audit found vulnerabilities.\",\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":$r}}' && exit 2 ;; esac",
+            "statusMessage": "Auditing dependencies",
+            "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // \"\"' | { read -r f; if echo \"$f\" | grep -qE '\\.(js|jsx|ts|tsx)$' && ! ( echo \"$f\" | grep -qE '\\.(test|spec)\\.(js|jsx|ts|tsx)$' ); then base=$(basename \"$f\" | sed 's/\\.[^.]*$//'); dir=$(dirname \"$f\"); for tf in \"$dir/$base.test.ts\" \"$dir/$base.test.tsx\" \"$dir/$base.test.js\" \"$dir/$base.spec.ts\" \"$dir/$base.spec.js\"; do [ -f \"$tf\" ] && npm test -- --testPathPattern=\"$base\" 2>&1 | tail -10 && break; done; fi; } || true",
+            "statusMessage": "TDD check"
+          },
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // \"\"' | { read -r f; if echo \"$f\" | grep -qE '\\.(ts|tsx)$'; then issues=\"\"; lint_out=$(npx eslint \"$f\" --format compact 2>&1 | head -10); [ -n \"$lint_out\" ] && issues=\"ESLint: $lint_out\"; if ! prettier --check \"$f\" >/dev/null 2>&1; then issues=\"${issues:+$issues | }Prettier: needs formatting\"; fi; [ -n \"$issues\" ] && jq -n --arg i \"$issues\" '{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":$i}}'; fi; } || true",
+            "statusMessage": "TypeScript quality check"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v notify-send >/dev/null 2>&1; then notify-send -t 5000 \"Claude Code\" \"Task finished\"; elif command -v osascript >/dev/null 2>&1; then osascript -e 'display notification \"Task finished\" with title \"Claude Code\"'; fi",
+            "async": true
+          }
+        ]
+      }
+    ]
+  }
+}
