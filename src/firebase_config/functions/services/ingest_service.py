@@ -226,6 +226,13 @@ def _parse_and_validate_payload(data: Dict[str, Any]) -> Dict[str, Any]:
     task_id    = _require_string(data, "taskId")
     task_type  = _require_string(data, "taskType")
 
+    activity_type_raw = data.get("activityType")
+    activity_type = None
+    if activity_type_raw is not None:
+        if not isinstance(activity_type_raw, str) or not activity_type_raw.strip():
+            raise ValueError("Invalid activityType: must be a non-empty string.")
+        activity_type = activity_type_raw.strip().lower()
+
     if task_type not in ALLOWED_TASK_TYPES:
         raise ValueError(
             f"Invalid taskType: '{task_type}'. Must be one of {sorted(ALLOWED_TASK_TYPES)}."
@@ -240,6 +247,7 @@ def _parse_and_validate_payload(data: Dict[str, Any]) -> Dict[str, Any]:
         "company_id":     company_id,
         "task_id":        task_id,
         "task_type":      task_type,
+        "activity_type":  activity_type,
         "route_timeline": route_timeline,
         "gps_start_array": gps_start_array,
         "gps_stop_array":  gps_stop_array,
@@ -282,6 +290,7 @@ def _create_validation_job(parsed: Dict[str, Any]) -> str:
         "companyId": parsed["company_id"],
         "taskId":    parsed["task_id"],
         "taskType":  parsed["task_type"],
+        "activityType": parsed.get("activity_type"),
         "contractVersion": CONTRACT_VERSION,
         "createdAt": firestore.SERVER_TIMESTAMP,
 
@@ -298,6 +307,9 @@ def _create_validation_job(parsed: Dict[str, Any]) -> str:
         "stepCount":     parsed["step_count"],
         "isMocked":      parsed["is_mocked"],
     }
+
+    if parsed.get("activity_type") is None:
+        doc.pop("activityType", None)
 
     if parsed["gps_start_array"] is not None:
         doc["gpsStartArray"] = parsed["gps_start_array"]
