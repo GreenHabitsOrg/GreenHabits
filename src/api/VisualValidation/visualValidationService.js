@@ -43,8 +43,40 @@ async function uploadImageToStorage(userId, imageUri) {
   const uploadId = `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   const path = `visual_validations/${userId}/${uploadId}.jpg`;
   const ref = storageRef(storage, path);
-  const fetchResponse = await fetch(imageUri);
-  const blob = await fetchResponse.blob();
+
+  let fetchResponse;
+  try {
+    fetchResponse = await fetch(imageUri);
+  } catch (error) {
+    throw createVisualError('image_read_failed', 'Unable to read captured photo.', {
+      cause: error,
+    });
+  }
+
+  if (!fetchResponse?.ok) {
+    throw createVisualError(
+      'image_read_failed',
+      'Unable to read captured photo.',
+      {
+        statusCode: fetchResponse?.status,
+        statusText: fetchResponse?.statusText,
+      }
+    );
+  }
+
+  let blob;
+  try {
+    blob = await fetchResponse.blob();
+  } catch (error) {
+    throw createVisualError('image_read_failed', 'Unable to read captured photo.', {
+      cause: error,
+    });
+  }
+
+  if (!blob || (typeof blob.size === 'number' && blob.size === 0)) {
+    throw createVisualError('image_read_failed', 'Captured photo appears to be empty.');
+  }
+
   await uploadBytes(ref, blob, { contentType: 'image/jpeg' });
   return path;
 }
