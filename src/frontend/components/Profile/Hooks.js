@@ -87,12 +87,18 @@ export const useProfile = () => {
           
           settings: userData.settings || {
             notificationsEnabled: true,
+            notificationCategories: {
+              social: true,
+              tasks: true,
+              summary: true
+            },
             dailyReminder: true,
             reminderTime: '09:00',
             darkMode: false,
             language: 'en',
             shareDataForImpact: true
           },
+          timezone: userData.timezone || null,
           
           createdAt: userData.createdAt,
           updatedAt: userData.updatedAt,
