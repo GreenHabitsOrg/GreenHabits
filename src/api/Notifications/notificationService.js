@@ -146,9 +146,9 @@ export async function scheduleDailyReminder(reminderTime) {
       channelId: DEFAULT_CHANNEL_ID,
     },
     trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DAILY,
       hour: parsedTime.hour,
       minute: parsedTime.minute,
-      repeats: true,
     },
   });
 

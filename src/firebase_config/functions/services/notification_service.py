@@ -60,7 +60,7 @@ def _get_user_doc(user_id: str) -> Optional[Dict[str, Any]]:
 def _get_active_tokens(user_id: str) -> List[str]:
 	db = get_firestore_client()
 	tokens_ref = db.collection("users").document(user_id).collection("deviceTokens")
-	okens = []
+	tokens = []
 	for token_doc in tokens_ref.stream():
 		data = token_doc.to_dict() or {}
 		if data.get("disabled") is True:
