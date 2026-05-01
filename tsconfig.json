@@ -1,4 +1,8 @@
 {
   "compilerOptions": {},
+  
+  // Include the Expo types in the project, which are required for the Expo modules to work properly.
+  // Will give an error if you try to use Expo modules without this of if not built.
+  // See https://docs.expo.dev/guides/typescript/ for more information about using TypeScript with Expo.
   "extends": "expo/tsconfig.base"
 }

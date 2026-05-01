@@ -8,21 +8,17 @@ import AuthFooter from "../components/Auth/AuthFooter";
 import { useAuth } from "../components/Auth/Hooks";
 import styles from "../components/Auth/Styles/AuthPageStyles";
 
-export default function Auth({ setIsAuthenticated }) {
+export default function Auth() {
   const auth = useAuth();
 
   const handleAuthSubmit = async () => {
     if (auth.isLoginMode) {
         if (auth.email === "test@green.com" && auth.password === "123") {
-            setIsAuthenticated(true);
             return;
         }
     }
     
-    const result = await auth.submitAuth();
-    if (result) {
-      setIsAuthenticated(true);
-    }
+    await auth.submitAuth();
   };
 
   return (
@@ -57,10 +53,7 @@ export default function Auth({ setIsAuthenticated }) {
               <AuthActions
                 isLoginMode={auth.isLoginMode}
                 submitAuth={handleAuthSubmit}
-                loginUserWithGoogle={async () => {
-                  const res = await auth.loginUserWithGoogle();
-                  if (res) setIsAuthenticated(true);
-                }}
+                loginUserWithGoogle={auth.loginUserWithGoogle}
               />
             </View>
 

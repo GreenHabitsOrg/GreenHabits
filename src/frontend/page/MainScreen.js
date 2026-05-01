@@ -13,16 +13,21 @@ export default function MainScreen() {
 
   // Handle navbar button press
   const handleNavigateToPage = (pageIndex) => {
-    if (pagerRef.current) {
+    if (pagerRef.current && typeof pagerRef.current.setPage === 'function') {
       pagerRef.current.setPage(pageIndex);
+      return;
     }
+
+    setCurrentPage(pageIndex);
   };
 
   useEffect(() => {
     const targetPage = route.params?.targetPage;
 
-    if (typeof targetPage === 'number' && pagerRef.current) {
-      pagerRef.current.setPage(targetPage);
+    if (typeof targetPage === 'number') {
+      if (pagerRef.current && typeof pagerRef.current.setPage === 'function') {
+        pagerRef.current.setPage(targetPage);
+      }
       setCurrentPage(targetPage);
       navigation.setParams({ targetPage: undefined });
     }

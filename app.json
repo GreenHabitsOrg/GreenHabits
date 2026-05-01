@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -16,8 +16,12 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "GreenHabits uses your location during walking tasks to validate sustainable movement.",
-        "NSMotionUsageDescription": "GreenHabits uses motion data to count steps during walking tasks.",
-        "NSCameraUsageDescription": "GreenHabits uses your camera to capture photos that validate eco-friendly tasks."
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "GreenHabits uses your location in the background during active walking tasks so tracking continues when the app is minimized or the phone is locked.",
+        "NSLocationAlwaysUsageDescription": "GreenHabits uses your location in the background during active walking tasks so tracking continues when the app is minimized or the phone is locked.",
+        "UIBackgroundModes": [
+          "location"
+        ],
+        "NSMotionUsageDescription": "GreenHabits uses motion data to count steps during walking tasks."
       }
     },
     "android": {
@@ -27,12 +31,8 @@
       },
       "edgeToEdgeEnabled": true,
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
-        "ACTIVITY_RECOGNITION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.CAMERA"
+        "android.permission.ACCESS_FINE_LOCATION"
       ],
       "package": "com.dragosbraicu9.GreenHabits"
     },
@@ -40,7 +40,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "GreenHabits uses your location during walking tasks to validate sustainable movement."
+          "locationWhenInUsePermission": "GreenHabits uses your location during walking tasks to validate sustainable movement.",
+          "locationAlwaysAndWhenInUsePermission": "GreenHabits uses your location in the background during active walking tasks so tracking continues when the app is minimized or the phone is locked.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       [
@@ -56,8 +60,9 @@
     },
     "extra": {
       "eas": {
-        "projectId": "dfdbeada-0344-4dfa-9770-7059151ce565"
+        "projectId": "c0d55d6c-e22d-4747-9de9-e9a5e1cadf6f"
       }
-    }
+    },
+    "owner": "snif6921"
   }
 }

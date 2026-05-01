@@ -1,6 +1,7 @@
 import { FIREBASE_PROJECT_ID, MOTION_VALIDATION_FUNCTION_URL } from '@env';
 
 const ALLOWED_TASK_TYPES = new Set(['motion', 'vision']);
+const MIN_ROUTE_POINTS = 2;
 
 function createSubmitError(code, userMessage, metadata = {}) {
   const error = new Error(userMessage);
@@ -45,6 +46,12 @@ function assertGpsArray(points, fieldName) {
   }
 }
 
+function sortRouteTimeline(points) {
+  return [...points].sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+}
+
+
+
 export function getMotionValidationIngestUrl() {
   if (isNonEmptyString(MOTION_VALIDATION_FUNCTION_URL)) {
     return MOTION_VALIDATION_FUNCTION_URL.trim();
@@ -65,13 +72,14 @@ export function normalizeMotionValidationPayload(payload) {
     throw createSubmitError('invalid_payload', 'Payload is required for motion validation submit.');
   }
 
+  const routeTimeline = Array.isArray(payload.routeTimeline) ? sortRouteTimeline(payload.routeTimeline) : [];
+
   return {
     userId: payload.userId,
     companyId: payload.companyId,
     taskId: payload.taskId,
     taskType: payload.taskType || 'motion',
-    gpsStartArray: payload.gpsStartArray || payload.startArray,
-    gpsStopArray: payload.gpsStopArray || payload.stopArray,
+    routeTimeline,
     stepCount: payload.stepCount,
     isMocked: payload.isMocked,
   };
@@ -102,8 +110,16 @@ export function validateMotionValidationPayload(payload) {
     });
   }
 
-  assertGpsArray(payload.gpsStartArray, 'gpsStartArray');
-  assertGpsArray(payload.gpsStopArray, 'gpsStopArray');
+  assertGpsArray(payload.routeTimeline, 'routeTimeline');
+  if (payload.routeTimeline.length < MIN_ROUTE_POINTS) {
+    throw createSubmitError(
+      'invalid_payload',
+      `Invalid routeTimeline: must contain at least ${MIN_ROUTE_POINTS} GPS points.`,
+      { fieldName: 'routeTimeline' }
+    );
+  }
+
+
 
   if (!Number.isInteger(payload.stepCount) || payload.stepCount < 0) {
     throw createSubmitError('invalid_payload', 'Invalid stepCount: must be a non-negative integer.', {
@@ -145,9 +161,11 @@ export async function submitMotionValidationJob(payload) {
   }
 
   if (response.status !== 202) {
-    const reason = data?.reason || data?.error || `Validation request failed (${response.status}).`;
+    const reason =
+      data?.errorMessageSafe || data?.reason || data?.error || `Validation request failed (${response.status}).`;
     throw createSubmitError('backend_rejected', reason, {
       statusCode: response.status,
+      backendErrorCode: data?.errorCode || null,
       backendReason: reason,
       raw: data || {},
     });
@@ -165,6 +183,7 @@ export async function submitMotionValidationJob(payload) {
   return {
     jobId: jobId.trim(),
     status: data?.status || 'accepted',
+    contractVersion: data?.contractVersion || null,
     raw: data || {},
   };
 }

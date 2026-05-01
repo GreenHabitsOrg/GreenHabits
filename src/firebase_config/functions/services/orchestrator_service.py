@@ -18,11 +18,43 @@ from utils.geo_math import (
 )
 
 
-WALKING_MAX_SPEED_KMH = 12.0
-MIN_STEPS_PER_KM = 600
-MIN_DISTANCE_KM = 0.050
-CO2_BASELINE_KG_PER_KM = 0.12
-POINTS_PER_KG_CO2 = 10
+DEFAULT_ACTIVITY_TYPE = "walking"
+REJECTION_CODE_UNSUPPORTED_ACTIVITY = "unsupported_activity"
+
+ACTIVITY_CONFIGS: Dict[str, Dict[str, Any]] = {
+	"walking": {
+		"enabled": True,
+		"category": "walking",
+		"thresholds": {
+			"min_distance_km": 0.050,
+			"min_steps_per_km": 600,
+			"max_speed_kmh": 12.0,
+		},
+		"co2_baseline_kg_per_km": 0.12,
+		"points_per_kg_co2": 10,
+	},
+	"bike": {
+		"enabled": False,
+		"category": "bike",
+		"thresholds": {},
+		"co2_baseline_kg_per_km": None,
+		"points_per_kg_co2": None,
+	},
+	"scooter": {
+		"enabled": False,
+		"category": "scooter",
+		"thresholds": {},
+		"co2_baseline_kg_per_km": None,
+		"points_per_kg_co2": None,
+	},
+}
+VALIDATION_RESULT_VERSION = "v2"
+
+REJECTION_CODE_DISTANCE_TOO_SHORT = "distance_too_short"
+REJECTION_CODE_NO_STEPS_DETECTED = "no_steps_detected"
+REJECTION_CODE_STEPS_PER_KM_TOO_LOW = "steps_per_km_too_low"
+REJECTION_CODE_SPEED_TOO_HIGH = "speed_too_high"
+REJECTION_CODE_MOCKED_GPS = "mocked_gps_detected"
 
 
 def _json_response(payload: Dict[str, Any], status_code: int = 200) -> https_fn.Response:
@@ -95,12 +127,171 @@ def _calculate_route_distance_km(route_points: List[Tuple[float, float, int]]) -
 	return total_distance_km
 
 
+def _parse_route_points_from_job(job_data: Dict[str, Any]) -> tuple[List[Tuple[float, float, int]], str]:
+	route_timeline_raw = job_data.get("routeTimeline")
+	if route_timeline_raw is not None:
+		route_points = _parse_location_array(route_timeline_raw, "routeTimeline")
+		route_points = sorted(route_points, key=lambda point: point[2])
+		if len(route_points) < 2:
+			raise ValueError("routeTimeline must include at least two valid points.")
+		return route_points, "route_timeline"
+
+	start_points = _parse_location_array(job_data.get("gpsStartArray"), "gpsStartArray")
+	stop_points = _parse_location_array(job_data.get("gpsStopArray"), "gpsStopArray")
+	return _build_route_points(start_points, stop_points), "legacy_split_arrays"
+
+
+def _build_metrics(
+	*,
+	total_distance_km: Optional[float] = None,
+	duration_hours: Optional[float] = None,
+	average_speed_kmh: Optional[float] = None,
+	steps_per_km: Optional[float] = None,
+	step_count: Optional[int] = None,
+	co2_saved_kg: Optional[float] = None,
+	points_earned: Optional[int] = None,
+) -> Dict[str, Any]:
+	return {
+		"distanceKm": round(total_distance_km, 6) if total_distance_km is not None else None,
+		"durationHours": round(duration_hours, 6) if duration_hours is not None else None,
+		"averageSpeedKmh": round(average_speed_kmh, 6) if average_speed_kmh is not None else None,
+		"stepsPerKm": round(steps_per_km, 6) if steps_per_km is not None else None,
+		"stepCount": step_count,
+		"co2SavedKg": round(co2_saved_kg, 6) if co2_saved_kg is not None else None,
+		"pointsEarned": points_earned,
+	}
+
+
+def _build_terminal_result(status: str, code: str, message: str, metrics: Dict[str, Any]) -> Dict[str, Any]:
+	return {
+		"version": VALIDATION_RESULT_VERSION,
+		"status": status,
+		"code": code,
+		"message": message,
+		"metrics": metrics,
+	}
+
+
+def _build_terminal_result_fields(
+	*,
+	status: str,
+	code: str,
+	message: str,
+	metrics: Dict[str, Any],
+	task_id: Optional[str],
+	category: Optional[str] = None,
+	extra_fields: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+	fields: Dict[str, Any] = {
+		"taskId": task_id or None,
+		"category": category,
+		"result": _build_terminal_result(status=status, code=code, message=message, metrics=metrics),
+		"resultCode": code,
+		"resultMessage": message,
+		"metrics": metrics,
+		"distanceKm": metrics["distanceKm"],
+		"durationHours": metrics["durationHours"],
+		"averageSpeedKmh": metrics["averageSpeedKmh"],
+		"stepsPerKm": metrics["stepsPerKm"],
+		"co2SavedKg": metrics["co2SavedKg"],
+		"pointsEarned": metrics["pointsEarned"],
+	}
+
+	if extra_fields:
+		fields.update(extra_fields)
+
+	return fields
+
+
+def _get_walking_rejection(
+	total_distance_km: float,
+	average_speed_kmh: float,
+	steps_per_km: Optional[float],
+	step_count: int,
+) -> Optional[Dict[str, str]]:
+	walking_config = ACTIVITY_CONFIGS.get("walking")
+	return _get_activity_rejection(
+		activity_type="walking",
+		activity_config=walking_config,
+		total_distance_km=total_distance_km,
+		average_speed_kmh=average_speed_kmh,
+		steps_per_km=steps_per_km,
+		step_count=step_count,
+	)
+
+
+def _normalize_activity_type(value: Any) -> str:
+	if not isinstance(value, str):
+		return DEFAULT_ACTIVITY_TYPE
+
+	normalized = value.strip().lower()
+	return normalized or DEFAULT_ACTIVITY_TYPE
+
+
+def _get_activity_config(activity_type: str) -> Optional[Dict[str, Any]]:
+	return ACTIVITY_CONFIGS.get(activity_type)
+
+
+def _get_activity_rejection(
+	*,
+	activity_type: str,
+	activity_config: Optional[Dict[str, Any]],
+	total_distance_km: float,
+	average_speed_kmh: float,
+	steps_per_km: Optional[float],
+	step_count: int,
+) -> Optional[Dict[str, str]]:
+	if not activity_config or not activity_config.get("enabled"):
+		return {
+			"code": REJECTION_CODE_UNSUPPORTED_ACTIVITY,
+			"message": f"Activity type '{activity_type}' is not supported yet.",
+		}
+
+	thresholds = activity_config.get("thresholds") or {}
+	min_distance_km = thresholds.get("min_distance_km")
+	min_steps_per_km = thresholds.get("min_steps_per_km")
+	max_speed_kmh = thresholds.get("max_speed_kmh")
+
+	if min_distance_km is not None and total_distance_km <= min_distance_km:
+		return {
+			"code": REJECTION_CODE_DISTANCE_TOO_SHORT,
+			"message": "Trip too short. Minimum 50 meters is required for ESG reporting.",
+		}
+
+	if min_steps_per_km is not None:
+		if step_count <= 0:
+			return {
+				"code": REJECTION_CODE_NO_STEPS_DETECTED,
+				"message": "No steps detected. Please ensure pedometer tracking is enabled.",
+			}
+
+		if steps_per_km is None or steps_per_km <= min_steps_per_km:
+			return {
+				"code": REJECTION_CODE_STEPS_PER_KM_TOO_LOW,
+				"message": "Step density too low for walking. Please verify tracking data.",
+			}
+
+	if max_speed_kmh is not None and average_speed_kmh >= max_speed_kmh:
+		return {
+			"code": REJECTION_CODE_SPEED_TOO_HIGH,
+			"message": "Speed too high, please select biking/driving for this trip.",
+		}
+
+	return None
+
+
 def _parse_validation_job_payload(job_data: Dict[str, Any]) -> Dict[str, Any]:
 	user_id = _get_required_string(job_data, "userId")
 	company_id = _get_required_string(job_data, "companyId")
 
 	task_id_raw = job_data.get("taskId")
 	task_id = str(task_id_raw).strip() if task_id_raw is not None else ""
+
+	activity_type = _normalize_activity_type(
+		job_data.get("activityType")
+		or job_data.get("mobilityMode")
+		or job_data.get("activity")
+	)
 
 	step_count = job_data.get("stepCount")
 	if not isinstance(step_count, int) or isinstance(step_count, bool) or step_count < 0:
@@ -110,9 +301,7 @@ def _parse_validation_job_payload(job_data: Dict[str, Any]) -> Dict[str, Any]:
 	if not isinstance(is_mocked, bool):
 		raise ValueError("Invalid isMocked: must be a boolean.")
 
-	start_points = _parse_location_array(job_data.get("gpsStartArray"), "gpsStartArray")
-	stop_points = _parse_location_array(job_data.get("gpsStopArray"), "gpsStopArray")
-	route_points = _build_route_points(start_points, stop_points)
+	route_points, payload_shape = _parse_route_points_from_job(job_data)
 
 	start_lat, start_lon, start_ts = route_points[0]
 	stop_lat, stop_lon, stop_ts = route_points[-1]
@@ -121,14 +310,14 @@ def _parse_validation_job_payload(job_data: Dict[str, Any]) -> Dict[str, Any]:
 		"user_id": user_id,
 		"company_id": company_id,
 		"task_id": task_id,
+		"activity_type": activity_type,
 		"start_lat": start_lat,
 		"start_lon": start_lon,
 		"start_ts": start_ts,
 		"stop_lat": stop_lat,
 		"stop_lon": stop_lon,
 		"stop_ts": stop_ts,
-		"start_array": start_points,
-		"stop_array": stop_points,
+		"payload_shape": payload_shape,
 		"route_points": route_points,
 		"step_count": step_count,
 		"is_mocked": is_mocked,
@@ -150,16 +339,53 @@ def process_validation_job_document_created(event: firestore_fn.Event[Any]) -> N
 
 	try:
 		parsed = _parse_validation_job_payload(job_data)
+		task_id = parsed["task_id"] or None
+		activity_type = parsed["activity_type"]
+		activity_config = _get_activity_config(activity_type)
+		category = activity_config["category"] if activity_config else activity_type
 
 		if parsed["is_mocked"]:
+			metrics = _build_metrics(step_count=parsed["step_count"])
+			rejection_message = "Mocked GPS detected. Invalid for ESG reporting."
 			finalize_validation_job(
 				job_id=job_id,
 				status="rejected",
-				result_fields={
-					"category": "walking",
-					"rejectionReason": "Mocked GPS detected. Invalid for ESG reporting.",
-					"taskId": parsed["task_id"] or None,
-				},
+				result_fields=_build_terminal_result_fields(
+					status="rejected",
+					code=REJECTION_CODE_MOCKED_GPS,
+					message=rejection_message,
+					metrics=metrics,
+					task_id=task_id,
+					category=category,
+					extra_fields={
+						"rejectionReasonCode": REJECTION_CODE_MOCKED_GPS,
+						"rejectionReason": rejection_message,
+					},
+				),
+			)
+			return
+
+		if not activity_config or not activity_config.get("enabled"):
+			metrics = _build_metrics(step_count=parsed["step_count"])
+			rejection = {
+				"code": REJECTION_CODE_UNSUPPORTED_ACTIVITY,
+				"message": f"Activity type '{activity_type}' is not supported yet.",
+			}
+			finalize_validation_job(
+				job_id=job_id,
+				status="rejected",
+				result_fields=_build_terminal_result_fields(
+					status="rejected",
+					code=rejection["code"],
+					message=rejection["message"],
+					metrics=metrics,
+					task_id=task_id,
+					category=category,
+					extra_fields={
+						"rejectionReasonCode": rejection["code"],
+						"rejectionReason": rejection["message"],
+					},
+				),
 			)
 			return
 
@@ -168,46 +394,69 @@ def process_validation_job_document_created(event: firestore_fn.Event[Any]) -> N
 		average_speed_kmh = calculate_average_speed_kmh(total_distance_km, duration_hours)
 		steps_per_km = calculate_steps_per_km(parsed["step_count"], total_distance_km)
 
-		rejection_reason = _walking_rejection_reason(
+		rejection = _get_activity_rejection(
+			activity_type=activity_type,
+			activity_config=activity_config,
 			total_distance_km=total_distance_km,
 			average_speed_kmh=average_speed_kmh,
 			steps_per_km=steps_per_km,
 			step_count=parsed["step_count"],
 		)
 
-		if rejection_reason:
+		if rejection:
+			metrics = _build_metrics(
+				total_distance_km=total_distance_km,
+				duration_hours=duration_hours,
+				average_speed_kmh=average_speed_kmh,
+				steps_per_km=steps_per_km,
+				step_count=parsed["step_count"],
+			)
 			finalize_validation_job(
 				job_id=job_id,
 				status="rejected",
-				result_fields={
-					"category": "walking",
-					"taskId": parsed["task_id"] or None,
-					"distanceKm": round(total_distance_km, 6),
-					"durationHours": round(duration_hours, 6),
-					"averageSpeedKmh": round(average_speed_kmh, 6),
-					"stepsPerKm": round(steps_per_km, 6) if steps_per_km is not None else None,
-					"rejectionReason": rejection_reason,
-				},
+				result_fields=_build_terminal_result_fields(
+					status="rejected",
+					code=rejection["code"],
+					message=rejection["message"],
+					metrics=metrics,
+					task_id=task_id,
+					category=category,
+					extra_fields={
+						"rejectionReasonCode": rejection["code"],
+						"rejectionReason": rejection["message"],
+					},
+				),
 			)
 			return
 
-		category = "walking"
-		co2_saved_kg = total_distance_km * CO2_BASELINE_KG_PER_KM
-		points_earned = int(co2_saved_kg * POINTS_PER_KG_CO2)
+		co2_baseline_kg_per_km = activity_config.get("co2_baseline_kg_per_km")
+		points_per_kg_co2 = activity_config.get("points_per_kg_co2")
+		if co2_baseline_kg_per_km is None or points_per_kg_co2 is None:
+			raise ValueError("Validation configuration missing reward rates for activity type.")
+
+		co2_saved_kg = total_distance_km * float(co2_baseline_kg_per_km)
+		points_earned = int(co2_saved_kg * float(points_per_kg_co2))
+		metrics = _build_metrics(
+			total_distance_km=total_distance_km,
+			duration_hours=duration_hours,
+			average_speed_kmh=average_speed_kmh,
+			steps_per_km=steps_per_km,
+			step_count=parsed["step_count"],
+			co2_saved_kg=co2_saved_kg,
+			points_earned=points_earned,
+		)
 
 		finalize_validation_job(
 			job_id=job_id,
 			status="validated",
-			result_fields={
-				"category": category,
-				"taskId": parsed["task_id"] or None,
-				"distanceKm": round(total_distance_km, 6),
-				"durationHours": round(duration_hours, 6),
-				"averageSpeedKmh": round(average_speed_kmh, 6),
-				"stepsPerKm": round(steps_per_km, 6) if steps_per_km is not None else None,
-				"co2SavedKg": round(co2_saved_kg, 6),
-				"pointsEarned": points_earned,
-			},
+			result_fields=_build_terminal_result_fields(
+				status="validated",
+				code="validated",
+				message="Validation completed successfully.",
+				metrics=metrics,
+				task_id=task_id,
+				category=category,
+			),
 		)
 
 		apply_validated_effects_once(
@@ -216,6 +465,7 @@ def process_validation_job_document_created(event: firestore_fn.Event[Any]) -> N
 			user_id=parsed["user_id"],
 			points_delta=points_earned,
 			co2_delta_kg=co2_saved_kg,
+			task_id=task_id,
 			trip_payload={
 				"user_id": parsed["user_id"],
 				"company_id": parsed["company_id"],
@@ -233,22 +483,40 @@ def process_validation_job_document_created(event: firestore_fn.Event[Any]) -> N
 		)
 
 	except ValueError as exc:
+		error_message = str(exc)
+		metrics = _build_metrics()
 		finalize_validation_job(
 			job_id=job_id,
 			status="error",
-			result_fields={
-				"errorCode": "invalid_payload",
-				"errorMessageSafe": str(exc),
-			},
+			result_fields=_build_terminal_result_fields(
+				status="error",
+				code="invalid_payload",
+				message=error_message,
+				metrics=metrics,
+				task_id=None,
+				extra_fields={
+					"errorCode": "invalid_payload",
+					"errorMessageSafe": error_message,
+				},
+			),
 		)
 	except Exception:
+		error_message = "Validation processing failed."
+		metrics = _build_metrics()
 		finalize_validation_job(
 			job_id=job_id,
 			status="error",
-			result_fields={
-				"errorCode": "internal_error",
-				"errorMessageSafe": "Validation processing failed.",
-			},
+			result_fields=_build_terminal_result_fields(
+				status="error",
+				code="internal_error",
+				message=error_message,
+				metrics=metrics,
+				task_id=None,
+				extra_fields={
+					"errorCode": "internal_error",
+					"errorMessageSafe": error_message,
+				},
+			),
 		)
 
 
@@ -287,19 +555,13 @@ def _walking_rejection_reason(
 	steps_per_km: Optional[float],
 	step_count: int,
 ) -> Optional[str]:
-	if total_distance_km <= MIN_DISTANCE_KM:
-		return "Trip too short. Minimum 50 meters is required for ESG reporting."
-
-	if step_count <= 0:
-		return "No steps detected. Please ensure pedometer tracking is enabled."
-
-	if steps_per_km is None or steps_per_km <= MIN_STEPS_PER_KM:
-		return "Step density too low for walking. Please verify tracking data."
-
-	if average_speed_kmh >= WALKING_MAX_SPEED_KMH:
-		return "Speed too high, please select biking/driving for this trip."
-
-	return None
+	rejection = _get_walking_rejection(
+		total_distance_km=total_distance_km,
+		average_speed_kmh=average_speed_kmh,
+		steps_per_km=steps_per_km,
+		step_count=step_count,
+	)
+	return rejection["message"] if rejection else None
 
 
 def validate_walking_task(req: https_fn.Request) -> https_fn.Response:
@@ -364,8 +626,14 @@ def validate_walking_task(req: https_fn.Request) -> https_fn.Response:
 			)
 
 		category = "walking"
-		co2_saved_kg = total_distance_km * CO2_BASELINE_KG_PER_KM
-		points_earned = int(co2_saved_kg * POINTS_PER_KG_CO2)
+		walking_config = ACTIVITY_CONFIGS.get("walking")
+		co2_baseline_kg_per_km = walking_config.get("co2_baseline_kg_per_km") if walking_config else None
+		points_per_kg_co2 = walking_config.get("points_per_kg_co2") if walking_config else None
+		if co2_baseline_kg_per_km is None or points_per_kg_co2 is None:
+			raise ValueError("Validation configuration missing reward rates for walking.")
+
+		co2_saved_kg = total_distance_km * float(co2_baseline_kg_per_km)
+		points_earned = int(co2_saved_kg * float(points_per_kg_co2))
 
 		user_totals = upsert_user_impact(
 			company_id=parsed["company_id"],
