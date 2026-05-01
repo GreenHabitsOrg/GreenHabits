@@ -106,7 +106,7 @@ def on_friend_request_received(event: firestore_fn.Event) -> None:
 @firestore_fn.on_document_deleted(
     document="users/{userId}/friendRequestsReceived/{senderId}"
 )
-def on_friend_request_removed(event: firestore_fn.Event) -> None:
+def on_friend_request_accepted(event: firestore_fn.Event) -> None:
     params = event.params or {}
     recipient_id = params.get("userId")
     sender_id = params.get("senderId")

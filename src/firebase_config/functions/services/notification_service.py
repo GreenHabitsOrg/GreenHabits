@@ -87,7 +87,21 @@ def _send_push(tokens: Iterable[str], title: str, body: str, data: Dict[str, Any
 		android=messaging.AndroidConfig(priority="high"),
 	)
 
-	response = messaging.send_multicast(message)
+	if hasattr(messaging, "send_each_for_multicast"):
+		response = messaging.send_each_for_multicast(message)
+	elif hasattr(messaging, "send_multicast"):
+		response = messaging.send_multicast(message)
+	else:
+		messages = [
+			messaging.Message(
+				token=token,
+				notification=messaging.Notification(title=title, body=body),
+				data=_stringify_payload(data),
+				android=messaging.AndroidConfig(priority="high"),
+			)
+			for token in tokens_list
+		]
+		response = messaging.send_all(messages)
 	logger.info(
 		"Push sent: success=%s failure=%s",
 		response.success_count,
