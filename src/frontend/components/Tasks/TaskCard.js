@@ -475,62 +475,80 @@ export default function TaskCard({ category, title, description, points, emoji, 
     setValidationError('');
 
     try {
-      const verdict = await visualValidationService.validateImage(
-        asset.base64,
-        description || title || '',
-        { mediaType }
-      );
+      const submission = await visualValidationService.submitValidation({
+        userId: user.uid,
+        taskId,
+        imageUri: asset.uri,
+        taskTypeId: taskId, // Assuming taskId aligns with the visual task ID naming
+        taskDescription: description || title || '',
+      });
 
-      const confidencePercent = formatConfidencePercent(verdict.confidence);
-
-      if (verdict.decision === 'approved') {
-        try {
-          await statsService.logTaskCompletion(user.uid, taskId);
-          if (onTaskCompleted) {
-            onTaskCompleted();
-          }
-        } catch (error) {
-          console.error('Error logging vision task completion:', error);
-        }
-
-        setValidationStatus('validated');
-        setValidationMessage('');
-        openSuccessModal({
-          isMotion: false,
-          earnedPoints: points || 0,
-          savedCo2Kg: co2 || 0,
-          distanceKm: null,
-          verdictReasoning: verdict.reasoning,
-          verdictConfidence: confidencePercent,
-        });
-        return;
-      }
-
-      const reasoningSuffix = confidencePercent
-        ? `\n\n(${confidencePercent} încredere)`
-        : '';
-
-      if (verdict.decision === 'rejected') {
-        setValidationStatus('rejected');
-        showValidationFailure(`${verdict.reasoning}${reasoningSuffix}`);
-        return;
-      }
-
-      setValidationStatus('error');
-      setValidationMessage('');
-      Alert.alert(
-        'Verdict incert',
-        `${verdict.reasoning}${reasoningSuffix}`
-      );
+      startVisualValidationListener(submission.jobId);
     } catch (error) {
       console.error('Error in vision validation flow:', error);
       setValidationStatus('error');
       showValidationFailure(
-        error?.userMessage || error?.message || 'Failed to validate photo. Please try again.'
+        error?.userMessage || error?.message || 'Failed to submit photo. Please try again.'
       );
-    } finally {
       setValidating(false);
     }
+  };
+
+  const startVisualValidationListener = (jobId) => {
+    cleanupValidationListener();
+    activeJobIdRef.current = jobId;
+
+    validationUnsubscribeRef.current = visualValidationService.subscribeToVerdict(
+      jobId,
+      async (update) => {
+        const { status, verdict, errorCode, errorMessageSafe } = update;
+
+        if (status === 'pending' || status === 'validating') {
+          setValidationStatus('validating');
+          setValidationMessage(getStatusMessage('validating'));
+          return;
+        }
+
+        cleanupValidationListener();
+        setValidating(false);
+
+        if (status === 'validated' && verdict?.decision === 'approved') {
+          setValidationStatus('validated');
+          setValidationMessage('');
+          
+          try {
+            await statsService.logTaskCompletion(auth.currentUser.uid, taskId);
+            if (onTaskCompleted) {
+              onTaskCompleted();
+            }
+          } catch (error) {
+            console.error('Error logging vision task completion:', error);
+          }
+
+          const confidencePercent = formatConfidencePercent(verdict.confidence);
+          openSuccessModal({
+            isMotion: false,
+            earnedPoints: points || 0,
+            savedCo2Kg: co2 || 0,
+            distanceKm: null,
+            verdictReasoning: verdict.reasoning,
+            verdictConfidence: confidencePercent,
+          });
+          return;
+        }
+
+        if (status === 'rejected') {
+          setValidationStatus('rejected');
+          const confidencePercent = formatConfidencePercent(verdict?.confidence);
+          const reasoningSuffix = confidencePercent ? `\n\n(${confidencePercent} încredere)` : '';
+          showValidationFailure(`${verdict?.reasoning || 'Validation rejected.'}${reasoningSuffix}`);
+          return;
+        }
+
+        setValidationStatus('error');
+        showValidationFailure(errorMessageSafe || 'An error occurred during validation.');
+      }
+    );
   };
 
   const startValidationListener = (jobId) => {

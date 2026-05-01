@@ -37,14 +37,26 @@ export function getVisualIngestUrl() {
 
 async function uploadImageToStorage(userId, imageUri) {
   // The real Firestore jobId only exists after the ingest call returns,
-  // so the Storage path uses a client-generated upload id instead. The
-  // jobId in Firestore is the source of truth — this id is only used as
-  // a unique filename inside the user's folder.
+  // so the Storage path uses a client-generated upload id instead.
   const uploadId = `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
   const path = `visual_validations/${userId}/${uploadId}.jpg`;
   const ref = storageRef(storage, path);
-  const fetchResponse = await fetch(imageUri);
-  const blob = await fetchResponse.blob();
+  
+  // Use XMLHttpRequest to get the blob. 'fetch' frequently fails on React Native for local file:// URIs.
+  const blob = await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.onload = function () {
+      resolve(xhr.response);
+    };
+    xhr.onerror = function (e) {
+      console.error("XHR Image Blob failed:", e);
+      reject(new TypeError("Network request failed"));
+    };
+    xhr.responseType = "blob";
+    xhr.open("GET", imageUri, true);
+    xhr.send(null);
+  });
+
   await uploadBytes(ref, blob, { contentType: 'image/jpeg' });
   return path;
 }
@@ -125,6 +137,8 @@ export const visualValidationService = {
     try {
       imagePath = await uploadImageToStorage(userId.trim(), imageUri);
     } catch (error) {
+      console.error("DEBUG UPLOAD ERROR:", error);
+      if (error && error.code) console.error("Code:", error.code);
       throw createVisualError(
         'upload_failed',
         'Image upload failed. Please try again.',
