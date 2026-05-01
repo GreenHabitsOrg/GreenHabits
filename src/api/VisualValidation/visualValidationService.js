@@ -44,41 +44,53 @@ async function uploadImageToStorage(userId, imageUri) {
   const path = `visual_validations/${userId}/${uploadId}.jpg`;
   const ref = storageRef(storage, path);
 
-  let fetchResponse;
+  let response;
   try {
-    fetchResponse = await fetch(imageUri);
+    response = await fetch(imageUri);
   } catch (error) {
     throw createVisualError('image_read_failed', 'Unable to read captured photo.', {
       cause: error,
     });
   }
 
-  if (!fetchResponse?.ok) {
-    throw createVisualError(
-      'image_read_failed',
-      'Unable to read captured photo.',
-      {
-        statusCode: fetchResponse?.status,
-        statusText: fetchResponse?.statusText,
-      }
-    );
-  }
-
-  let blob;
-  try {
-    blob = await fetchResponse.blob();
-  } catch (error) {
+  if (!response?.ok) {
     throw createVisualError('image_read_failed', 'Unable to read captured photo.', {
-      cause: error,
+      statusCode: response?.status,
+      statusText: response?.statusText,
     });
   }
 
-  if (!blob || (typeof blob.size === 'number' && blob.size === 0)) {
+  const arrayBuffer = await response.arrayBuffer();
+  if (!arrayBuffer || arrayBuffer.byteLength === 0) {
     throw createVisualError('image_read_failed', 'Captured photo appears to be empty.');
   }
 
-  await uploadBytes(ref, blob, { contentType: 'image/jpeg' });
+  const bytes = new Uint8Array(arrayBuffer);
+  await uploadBytes(ref, bytes, { contentType: 'image/jpeg' });
   return path;
+}
+
+function base64ToUint8Array(base64) {
+  const cleaned = base64.replace(/^data:[^;]+;base64,/, '').trim();
+  if (!cleaned) {
+    return null;
+  }
+
+  if (typeof Buffer !== 'undefined') {
+    const buffer = Buffer.from(cleaned, 'base64');
+    return new Uint8Array(buffer);
+  }
+
+  if (typeof atob !== 'function') {
+    return null;
+  }
+
+  const binary = atob(cleaned);
+  const bytes = new Uint8Array(binary.length);
+  for (let idx = 0; idx < binary.length; idx += 1) {
+    bytes[idx] = binary.charCodeAt(idx);
+  }
+  return bytes;
 }
 
 function normalizeVerdict(rawVerdict) {
@@ -205,6 +217,44 @@ export const visualValidationService = {
     }
 
     return { jobId: data.jobId, imagePath };
+  },
+
+  /**
+   * Phase 1 synchronous validation: uploads base64 payload directly.
+   * Kept because TaskCard currently captures base64.
+   */
+  async validateImage(base64Image, taskDescription, options = {}) {
+    const bytes = base64ToUint8Array(base64Image);
+    if (!bytes) {
+      throw createVisualError('invalid_payload', 'Captured photo is missing.');
+    }
+
+    const response = await fetch(getVisualIngestUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        imageBase64: base64Image,
+        taskDescription: taskDescription || '',
+        mediaType: options.mediaType || 'image/jpeg',
+      }),
+    });
+
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw createVisualError(
+        'ingest_failed',
+        data?.reason || data?.error || `Visual validation failed (${response.status}).`,
+        { statusCode: response.status, raw: data || {} }
+      );
+    }
+
+    const verdict = normalizeVerdict(data);
+    if (!verdict) {
+      throw createVisualError('invalid_response', 'Unexpected visual validation response.', {
+        raw: data || {},
+      });
+    }
+    return verdict;
   },
 
   /**
