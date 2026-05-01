@@ -1,7 +1,10 @@
+import logging
 from typing import Any, Dict, Optional
 
 import firebase_admin
 from firebase_admin import firestore
+
+logger = logging.getLogger(__name__)
 
 
 _db = None
@@ -28,6 +31,10 @@ VALIDATION_JOB_EPHEMERAL_FIELDS = {
 	"stepCount",
 	"isMocked",
 }
+
+# Visual validation jobs only carry one ephemeral field: the Storage path.
+# Stripped at finalization the same way GPS arrays are stripped from walking jobs.
+VISUAL_JOB_EPHEMERAL_FIELDS = {"imagePath"}
 
 
 def _ensure_firebase_initialized() -> None:
@@ -208,3 +215,62 @@ def apply_validated_effects_once(
 
 	return apply_result
 
+
+# ---------------------------------------------------------------------------
+# Visual Validation helpers (Phase 2 — Async Alignment)
+# ---------------------------------------------------------------------------
+
+def create_visual_validation_job(
+	user_id: str,
+	task_id: str,
+	image_path: str,
+	task_description: str,
+) -> str:
+	"""Write a pending visual validation job document. Returns the jobId.
+
+	The image at ``image_path`` is expected to already be uploaded to
+	Firebase Storage by the client. The Firestore trigger will download
+	it and call the motor.
+	"""
+	db = get_firestore_client()
+	job_ref = db.collection("validation_jobs").document()
+	job_ref.set(
+		{
+			"jobId":           job_ref.id,
+			"type":            "visual",
+			"status":          "pending",
+			"userId":          user_id,
+			"taskId":          task_id,
+			"imagePath":       image_path,
+			"taskDescription": task_description,
+			"createdAt":       firestore.SERVER_TIMESTAMP,
+		}
+	)
+	logger.info(
+		"Visual validation job created: jobId=%s userId=%s taskId=%s",
+		job_ref.id, user_id, task_id,
+	)
+	return job_ref.id
+
+
+def finalize_visual_verdict(
+	job_id: str,
+	status: str,
+	result_fields: Dict[str, Any],
+) -> None:
+	"""Finalize a visual validation job and strip ephemeral fields.
+
+	Writes the verdict, sets the final status, and deletes the imagePath
+	from the document in the same update — mirroring how the walking
+	pipeline finalizes jobs and removes raw GPS arrays.
+	"""
+	db = get_firestore_client()
+	job_ref = db.collection("validation_jobs").document(job_id)
+
+	update_payload = dict(result_fields)
+	update_payload["status"] = status
+	update_payload["finalizedAt"] = firestore.SERVER_TIMESTAMP
+	for field_name in VISUAL_JOB_EPHEMERAL_FIELDS:
+		update_payload[field_name] = firestore.DELETE_FIELD
+
+	job_ref.update(update_payload)

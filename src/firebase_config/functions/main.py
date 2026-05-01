@@ -10,6 +10,8 @@ from services.orchestrator_service import (
     process_validation_job_document_created,
     validate_walking_task,
 )
+from services.visual_ingest_service import ingest_visual_task as _ingest_visual_task
+from services.visual_orchestrator import process_visual_validation_job
 from services.visual_validation_service import validate_image as _validate_image
 
 logger = logging.getLogger(__name__)
@@ -45,14 +47,66 @@ def validate_walking_task_http(req: https_fn.Request) -> https_fn.Response:
 
 @firestore_fn.on_document_created(document="validation_jobs/{jobId}")
 def on_validation_job_created(event: firestore_fn.Event) -> None:
-	"""Firestore trigger that processes ValidationJob documents durably."""
+	"""Firestore trigger that processes walking ValidationJob documents.
+
+	Both the walking trigger and the visual trigger (Phase 2) listen on the
+	same ``validation_jobs/{jobId}`` collection. Routing is by the ``type``
+	field on the document:
+	  - ``type == "visual"``  → handled by ``on_visual_validation_job_created``
+	  - anything else (incl. legacy docs without a ``type`` field) → walking.
+	"""
+	if event.data is not None:
+		job_data = event.data.to_dict() or {}
+		if job_data.get("type") == "visual":
+			return  # Visual jobs are handled by on_visual_validation_job_created.
 	process_validation_job_document_created(event)
 
 
 # ---------------------------------------------------------------------------
-# Visual Validation — Phase 1 Motor (synchronous)
-# POST { imageBase64, taskDescription, mediaType? } → 200 with verdict.
-# Phase 2 will migrate this onto the validation_jobs Firestore pipeline.
+# Visual Validation — Phase 2 Ingest (asynchronous)
+# POST { userId, taskId, imagePath, taskDescription } → 202 + { jobId }.
+# The client uploads the image to Firebase Storage *before* calling this,
+# then subscribes to validation_jobs/{jobId} via onSnapshot for the verdict.
+# ---------------------------------------------------------------------------
+@https_fn.on_request(
+    timeout_sec=30,
+    memory=MemoryOption.MB_256,
+)
+def ingest_visual_task(req: https_fn.Request) -> https_fn.Response:
+    """HTTP ingest for visual validation jobs (Phase 2).
+
+    Creates a ``type: "visual"`` ValidationJob document with status
+    ``pending`` and returns 202 + jobId. The Firestore trigger
+    ``on_visual_validation_job_created`` does the actual work.
+    """
+    return _ingest_visual_task(req)
+
+
+# ---------------------------------------------------------------------------
+# Visual Validation — Phase 2 Firestore Trigger
+# Fires for every new validation_jobs/{jobId} document. The early type-guard
+# inside the handler ensures only ``type == "visual"`` jobs are processed
+# here; walking jobs are handled by ``on_validation_job_created`` above.
+# ---------------------------------------------------------------------------
+@firestore_fn.on_document_created(
+    document="validation_jobs/{jobId}",
+    secrets=[ANTHROPIC_API_KEY],
+    timeout_sec=120,
+    memory=MemoryOption.MB_512,
+)
+def on_visual_validation_job_created(event: firestore_fn.Event) -> None:
+    """Process visual validation jobs asynchronously."""
+    job_data = event.data.to_dict() if event.data is not None else {}
+    if (job_data or {}).get("type") != "visual":
+        return  # Walking and legacy docs are handled by on_validation_job_created.
+    process_visual_validation_job(event)
+
+
+# ---------------------------------------------------------------------------
+# Visual Validation — Phase 1 Motor (DEPRECATED)
+# Synchronous HTTP endpoint kept temporarily for backward compatibility.
+# TODO: Remove ``validate_visual_task`` once all clients have migrated to
+#       ``ingest_visual_task`` + Firestore onSnapshot (Phase 2).
 # ---------------------------------------------------------------------------
 def _verdict_response(payload: dict, status_code: int = 200) -> https_fn.Response:
     return https_fn.Response(
@@ -68,7 +122,10 @@ def _verdict_response(payload: dict, status_code: int = 200) -> https_fn.Respons
     memory=MemoryOption.MB_512,
 )
 def validate_visual_task(req: https_fn.Request) -> https_fn.Response:
-    """Synchronous Claude-vision verdict endpoint (Phase 1).
+    """DEPRECATED — synchronous Claude-vision verdict endpoint (Phase 1).
+
+    Use ``ingest_visual_task`` (Phase 2) instead. This endpoint will be
+    removed once all clients have migrated.
 
     Body: { imageBase64: string, taskDescription: string, mediaType?: string }
     """
