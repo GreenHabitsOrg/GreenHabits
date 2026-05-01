@@ -32,8 +32,8 @@ import logging
 from firebase_admin import storage as admin_storage
 from firebase_functions import firestore_fn
 
-from database.firestore import claim_validation_job, finalize_visual_verdict
-from services.visual_validation_service import validate_image
+from database.firestore import claim_validation_job, finalize_visual_verdict, get_visual_task_type
+from services.visual_validation_service import validate_image, validate_image_with_config
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +59,7 @@ def process_visual_validation_job(event: firestore_fn.Event) -> None:
         return
 
     image_path       = job_data.get("imagePath", "")
+    task_type_id     = job_data.get("taskTypeId")
     task_description = job_data.get("taskDescription", "")
 
     if not isinstance(image_path, str) or not image_path.strip():
@@ -69,11 +70,11 @@ def process_visual_validation_job(event: firestore_fn.Event) -> None:
         })
         return
 
-    if not isinstance(task_description, str) or not task_description.strip():
-        logger.error("Visual job %s missing taskDescription — cannot process.", job_id)
+    if not task_type_id and (not isinstance(task_description, str) or not task_description.strip()):
+        logger.error("Visual job %s missing taskTypeId and taskDescription — cannot process.", job_id)
         finalize_visual_verdict(job_id, "error", {
             "errorCode":        "invalid_input",
-            "errorMessageSafe": "Missing task description on validation job.",
+            "errorMessageSafe": "Missing task configuration on validation job.",
         })
         return
 
@@ -93,12 +94,21 @@ def process_visual_validation_job(event: firestore_fn.Event) -> None:
         })
         return
 
-    # ── 3. Call the motor (Phase 1 service, unchanged). ──────────────────────
+    # ── 3. Call the motor (Phase 1/3 service). ───────────────────────────────
     try:
-        verdict = validate_image(
-            image_base64=image_base64,
-            task_description=task_description,
-        )
+        if task_type_id:
+            config = get_visual_task_type(task_type_id)
+            if not config:
+                logger.error("Task type %s not found or inactive.", task_type_id)
+                finalize_visual_verdict(job_id, "error", {"errorCode": "config_missing", "errorMessageSafe": "Task configuration not found."})
+                return
+            verdict = validate_image_with_config(image_base64, config)
+        else:
+            # Legacy Phase 2 path
+            verdict = validate_image(
+                image_base64=image_base64,
+                task_description=task_description,
+            )
     except ValueError:
         logger.exception("Motor received invalid inputs for job=%s.", job_id)
         finalize_visual_verdict(job_id, "error", {

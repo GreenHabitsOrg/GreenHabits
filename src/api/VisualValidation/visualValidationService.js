@@ -107,7 +107,7 @@ export const visualValidationService = {
    *
    * @returns {Promise<{ jobId: string, imagePath: string }>}
    */
-  async submitValidation({ userId, taskId, imageUri, taskDescription }) {
+  async submitValidation({ userId, taskId, imageUri, taskTypeId, taskDescription }) {
     if (!isNonEmptyString(userId)) {
       throw createVisualError('invalid_payload', 'User id is required.');
     }
@@ -117,8 +117,8 @@ export const visualValidationService = {
     if (!isNonEmptyString(imageUri)) {
       throw createVisualError('invalid_payload', 'Image is required.');
     }
-    if (!isNonEmptyString(taskDescription)) {
-      throw createVisualError('invalid_payload', 'Task description is missing.');
+    if (!isNonEmptyString(taskTypeId) && !isNonEmptyString(taskDescription)) {
+      throw createVisualError('invalid_payload', 'Task configuration is missing.');
     }
 
     let imagePath;
@@ -140,8 +140,9 @@ export const visualValidationService = {
         body: JSON.stringify({
           userId: userId.trim(),
           taskId: taskId.trim(),
+          taskTypeId: taskTypeId ? taskTypeId.trim() : undefined,
           imagePath,
-          taskDescription: taskDescription.trim(),
+          taskDescription: taskDescription ? taskDescription.trim() : undefined,
         }),
       });
     } catch (error) {

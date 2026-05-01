@@ -99,6 +99,16 @@ def claim_validation_job(job_id: str) -> tuple[bool, Dict[str, Any]]:
 	db = get_firestore_client()
 	job_ref = db.collection("validation_jobs").document(job_id)
 
+def get_visual_task_type(task_type_id: str) -> Optional[Dict[str, Any]]:
+	"""Fetch task type configuration from visual_task_types/{task_type_id}."""
+	db = get_firestore_client()
+	doc = db.collection("visual_task_types").document(task_type_id).get()
+	if not doc.exists:
+		return None
+	data = doc.to_dict() or {}
+	return data if data.get("active", True) else None
+
+
 	@firestore.transactional
 	def _claim(transaction):
 		snapshot = job_ref.get(transaction=transaction)
@@ -220,11 +230,22 @@ def apply_validated_effects_once(
 # Visual Validation helpers (Phase 2 — Async Alignment)
 # ---------------------------------------------------------------------------
 
+def get_visual_task_type(task_type_id: str) -> Optional[Dict[str, Any]]:
+	"""Fetch task type configuration from visual_task_types/{task_type_id}."""
+	db = get_firestore_client()
+	doc = db.collection("visual_task_types").document(task_type_id).get()
+	if not doc.exists:
+		return None
+	data = doc.to_dict() or {}
+	return data if data.get("active", True) else None
+
+
 def create_visual_validation_job(
 	user_id: str,
 	task_id: str,
 	image_path: str,
 	task_description: str,
+	task_type_id: Optional[str] = None,
 ) -> str:
 	"""Write a pending visual validation job document. Returns the jobId.
 
@@ -243,12 +264,13 @@ def create_visual_validation_job(
 			"taskId":          task_id,
 			"imagePath":       image_path,
 			"taskDescription": task_description,
+			"taskTypeId":      task_type_id,
 			"createdAt":       firestore.SERVER_TIMESTAMP,
 		}
 	)
 	logger.info(
-		"Visual validation job created: jobId=%s userId=%s taskId=%s",
-		job_ref.id, user_id, task_id,
+		"Visual validation job created: jobId=%s userId=%s taskId=%s taskTypeId=%s",
+		job_ref.id, user_id, task_id, task_type_id,
 	)
 	return job_ref.id
 

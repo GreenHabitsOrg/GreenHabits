@@ -285,3 +285,23 @@ def validate_image(
         except Exception:
             logger.exception("Additionally, failed while logging the bad response.")
         raise RuntimeError("Invalid model response.") from exc
+
+def validate_image_with_config(
+    image_base64: str,
+    task_config: Dict[str, Any],
+    media_type: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Uses task-specific description and context from the config to build the prompt."""
+    description = task_config.get("taskDescription", "")
+    context = task_config.get("promptContext", "")
+
+    # Enrich the task description with context if provided
+    full_description = f"{description}\n\nAdditional Context: {context}" if context else description
+
+    # Calls the existing Phase 1/2 validate_image motor
+    return validate_image(
+        image_base64=image_base64,
+        task_description=full_description,
+        media_type=media_type
+    )
+
