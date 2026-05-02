@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "189097871019",
+    "project_id": "greenhabits-627a4",
+    "storage_bucket": "greenhabits-627a4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:189097871019:android:6ef67c9833bb7cfaf319ee",
+        "android_client_info": {
+          "package_name": "com.dragosbraicu9.GreenHabits"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "189097871019-k69fk39jts0mon63n2fjg6fds7913cds.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDkEL2WETTO_QZn8AqUVxHZM5ZOxCCXlAA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "189097871019-k69fk39jts0mon63n2fjg6fds7913cds.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

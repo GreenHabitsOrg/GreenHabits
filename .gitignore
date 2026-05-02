@@ -1,3 +1,7 @@
+# Android build artifacts (Continuous Native Generation)
+# We generate this via 'npx expo prebuild' or 'npx expo run:android'
+/android
+
 # Environment variables
 .env
 .env.local

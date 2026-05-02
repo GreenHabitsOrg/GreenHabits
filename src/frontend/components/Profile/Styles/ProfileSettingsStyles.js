@@ -12,6 +12,15 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
+  subSectionTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#1f5c3b",
+    marginBottom: 8,
+    marginTop: 6,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -25,10 +34,34 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "#1f5c3b",
   },
+  pickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+    backgroundColor: "rgba(255, 255, 255, 0.5)",
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "#1f5c3b",
+  },
+  rowDisabled: {
+    opacity: 0.5,
+  },
   rowText: {
     fontSize: 14,
     color: "#1f5c3b",
     fontWeight: "700",
+  },
+  pickerContainer: {
+    flex: 1,
+    alignItems: "flex-end",
+  },
+  picker: {
+    height: 36,
+    width: 140,
+    color: "#1f5c3b",
   },
   button: {
     paddingVertical: 16,
