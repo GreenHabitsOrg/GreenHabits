@@ -13,6 +13,11 @@ const DEFAULT_SOCIAL = {
 
 const DEFAULT_SETTINGS = {
   notificationsEnabled: true,
+  notificationCategories: {
+    social: true,
+    tasks: true,
+    summary: true
+  },
   dailyReminder: true,
   reminderTime: '09:00',
   darkMode: false,
@@ -45,6 +50,7 @@ export const userService = {
         bio: null,
         role: normalizeRole(userData.role),
         businessId: userData.businessId || null,
+        timezone: null,
         
         stats: {
           totalPoints: 0,
@@ -103,15 +109,23 @@ export const userService = {
       
       if (userSnap.exists()) {
         const data = userSnap.data();
+        const normalizedSettings = {
+          ...DEFAULT_SETTINGS,
+          ...(data.settings || {}),
+          notificationCategories: {
+            ...DEFAULT_SETTINGS.notificationCategories,
+            ...(data.settings?.notificationCategories || {})
+          }
+        };
 
         const normalizedProfile = {
           id: userSnap.id,
           ...data,
           role: normalizeRole(data.role),
           businessId: data.businessId ?? null,
+          timezone: data.timezone ?? null,
           settings: {
-            ...DEFAULT_SETTINGS,
-            ...(data.settings || {})
+            ...normalizedSettings
           },
           social: data.social || DEFAULT_SOCIAL
         };
@@ -123,12 +137,18 @@ export const userService = {
         if (!('businessId' in data)) {
           migration.businessId = normalizedProfile.businessId;
         }
+        if (!('timezone' in data)) {
+          migration.timezone = normalizedProfile.timezone;
+        }
         const hasMissingSettingsFields = !data.settings || Object.keys(DEFAULT_SETTINGS).some(
           (key) => !(key in (data.settings || {}))
         );
+        const hasMissingCategoryFields = !data.settings?.notificationCategories || Object.keys(
+          DEFAULT_SETTINGS.notificationCategories
+        ).some((key) => !(key in (data.settings?.notificationCategories || {})));
 
-        if (hasMissingSettingsFields) {
-          migration.settings = normalizedProfile.settings;
+        if (hasMissingSettingsFields || hasMissingCategoryFields) {
+          migration.settings = normalizedSettings;
         }
         if (!data.social) {
           migration.social = normalizedProfile.social;
@@ -163,6 +183,34 @@ export const userService = {
       return true;
     } catch (error) {
       console.error('Error updating user profile:', error);
+      throw error;
+    }
+  },
+
+  async updateUserSettings(userId, settings) {
+    try {
+      const userRef = doc(db, 'users', userId);
+      await updateDoc(userRef, {
+        settings,
+        updatedAt: serverTimestamp()
+      });
+      return true;
+    } catch (error) {
+      console.error('Error updating user settings:', error);
+      throw error;
+    }
+  },
+
+  async updateUserTimezone(userId, timezone) {
+    try {
+      const userRef = doc(db, 'users', userId);
+      await updateDoc(userRef, {
+        timezone: timezone || null,
+        updatedAt: serverTimestamp()
+      });
+      return true;
+    } catch (error) {
+      console.error('Error updating user timezone:', error);
       throw error;
     }
   },
