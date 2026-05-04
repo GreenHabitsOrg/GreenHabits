@@ -149,16 +149,6 @@ def claim_validation_job(job_id: str) -> tuple[bool, Dict[str, Any]]:
 	db = get_firestore_client()
 	job_ref = db.collection("validation_jobs").document(job_id)
 
-def get_visual_task_type(task_type_id: str) -> Optional[Dict[str, Any]]:
-	"""Fetch task type configuration from visual_task_types/{task_type_id}."""
-	db = get_firestore_client()
-	doc = db.collection("visual_task_types").document(task_type_id).get()
-	if not doc.exists:
-		return None
-	data = doc.to_dict() or {}
-	return data if data.get("active", True) else None
-
-
 	@firestore.transactional
 	def _claim(transaction):
 		snapshot = job_ref.get(transaction=transaction)
