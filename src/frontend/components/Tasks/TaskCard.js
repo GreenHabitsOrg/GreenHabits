@@ -9,6 +9,11 @@ import { userService } from '../../../api/User/userService';
 import { motionValidationService } from '../../../api/Tasks/motionValidationService';
 import { motionTrackingService } from '../../../api/Tasks/motionTrackingService';
 import { getPolishedMessage } from '../../../api/Tasks/motionValidationMessages';
+import {
+  calculateDistanceFromStepsKm,
+  formatDistanceLabel,
+  formatDuration,
+} from '../../../api/Tasks/motionMetrics';
 import styles from './Styles/TaskCardStyles';
 
 const PERMISSION_RECHECK_MS = 60000;
@@ -17,7 +22,17 @@ const MIN_ROUTE_POINTS = 2;
 const FALLBACK_COMPANY_ID = 'greenhabits';
 const MOTION_LISTENER_TIMEOUT_MS = 120000;
 
-export default function TaskCard({ category, title, description, points, emoji, taskId, co2, study, taskType, onTaskCompleted }) {
+export default function TaskCard({
+  category,
+  title,
+  description,
+  points,
+  taskId,
+  co2,
+  study,
+  taskType,
+  onTaskCompleted,
+}) {
   const [showInfo, setShowInfo] = useState(false);
   const [isTracking, setIsTracking] = useState(false);
   const [validating, setValidating] = useState(false);
@@ -28,6 +43,9 @@ export default function TaskCard({ category, title, description, points, emoji, 
   const [successResult, setSuccessResult] = useState(null);
   const [stepCount, setStepCount] = useState(0);
   const [collectedPoints, setCollectedPoints] = useState(0);
+  const [distanceKm, setDistanceKm] = useState(0);
+  const [trackingStartedAt, setTrackingStartedAt] = useState(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const pedometerSubscriptionRef = useRef(null);
   const permissionIntervalRef = useRef(null);
@@ -61,6 +79,9 @@ export default function TaskCard({ category, title, description, points, emoji, 
     pedometerBaseRef.current = 0;
     setCollectedPoints(0);
     setStepCount(0);
+    setDistanceKm(0);
+    setTrackingStartedAt(null);
+    setElapsedSeconds(0);
   };
 
   const cleanupTracking = () => {
@@ -149,6 +170,11 @@ export default function TaskCard({ category, title, description, points, emoji, 
           setValidationMessage('');
         }
       }
+      setCollectedPoints(0);
+      setStepCount(0);
+      setDistanceKm(0);
+      setTrackingStartedAt(null);
+      setElapsedSeconds(0);
       return null;
     }
 
@@ -158,6 +184,11 @@ export default function TaskCard({ category, title, description, points, emoji, 
         setValidationStatus('idle');
         setValidationMessage('');
       }
+      setCollectedPoints(0);
+      setStepCount(0);
+      setDistanceKm(0);
+      setTrackingStartedAt(null);
+      setElapsedSeconds(0);
       return activeSession;
     }
 
@@ -166,11 +197,14 @@ export default function TaskCard({ category, title, description, points, emoji, 
       Number.isInteger(activeSession.stepCount) && activeSession.stepCount >= 0
         ? activeSession.stepCount
         : 0;
+    const startedAt = Number.isFinite(activeSession.startedAt) ? activeSession.startedAt : Date.now();
 
     routePointsRef.current = routeTimeline;
     mockDetectedRef.current = activeSession.isMocked === true;
     setCollectedPoints(routeTimeline.length);
     setStepCount(nextStepCount);
+    setTrackingStartedAt(startedAt);
+    setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
     setIsTracking(true);
     setValidationStatus('tracking');
     setValidationMessage(getStatusMessage('tracking'));
@@ -351,6 +385,9 @@ export default function TaskCard({ category, title, description, points, emoji, 
       mockDetectedRef.current = false;
       setCollectedPoints(0);
       setStepCount(0);
+      setDistanceKm(0);
+      setTrackingStartedAt(Date.now());
+      setElapsedSeconds(0);
       setValidationError('');
       setValidationMessage('');
       setValidationStatus('tracking');
@@ -359,6 +396,10 @@ export default function TaskCard({ category, title, description, points, emoji, 
         taskId,
         userId: user.uid,
       });
+
+      const startedAt = Number.isFinite(startedSession?.startedAt) ? startedSession.startedAt : Date.now();
+      setTrackingStartedAt(startedAt);
+      setElapsedSeconds(0);
 
       await motionTrackingService.ensureLocationUpdatesRunning();
       await syncTrackingStateFromStorage({ silent: true });
@@ -498,6 +539,8 @@ export default function TaskCard({ category, title, description, points, emoji, 
 
     cleanupTracking();
     setIsTracking(false);
+    setTrackingStartedAt(null);
+    setElapsedSeconds(0);
 
     const routePoints = Array.isArray(trackingSnapshot?.routeTimeline)
       ? trackingSnapshot.routeTimeline
@@ -631,6 +674,36 @@ export default function TaskCard({ category, title, description, points, emoji, 
     };
   }, [isMotionTask, taskId]);
 
+  useEffect(() => {
+    if (!isTracking || !Number.isFinite(trackingStartedAt)) {
+      setElapsedSeconds(0);
+      return undefined;
+    }
+
+    const timer = setInterval(() => {
+      const nextElapsed = Math.max(0, Math.floor((Date.now() - trackingStartedAt) / 1000));
+      setElapsedSeconds(nextElapsed);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isTracking, trackingStartedAt]);
+
+  useEffect(() => {
+    if (!isMotionTask) {
+      setDistanceKm(0);
+      return;
+    }
+
+    setDistanceKm(calculateDistanceFromStepsKm(stepCount));
+  }, [isMotionTask, stepCount]);
+
+  const motionMetrics = [
+    { key: 'gps', label: 'GPS points', value: String(collectedPoints) },
+    { key: 'steps', label: 'Steps', value: String(stepCount) },
+    { key: 'time', label: 'Time', value: formatDuration(elapsedSeconds) },
+    { key: 'distance', label: 'Distance', value: formatDistanceLabel(distanceKm) },
+  ];
+
   const handleActionPress = async () => {
     if (validating) {
       return;
@@ -652,70 +725,81 @@ export default function TaskCard({ category, title, description, points, emoji, 
   return (
     <>
       <View style={styles.card}>
-        {/* Title + Category on same line */}
-        <View style={styles.titleRow}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.category}> • {category}</Text>
+        <View style={styles.cardGlow} />
+
+        <View style={styles.headerRow}>
+          <View style={styles.titleGroup}>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.category}>{category}</Text>
+          </View>
+
+          <View style={styles.rewardPill}>
+            <Text style={styles.rewardPillLabel}>Reward</Text>
+            <Text style={styles.rewardPillValue}>{points} pts</Text>
+          </View>
         </View>
-        
-        {/* Description */}
+
         <Pressable onPress={() => setShowInfo(true)}>
           <Text style={styles.description} numberOfLines={2}>{description}</Text>
         </Pressable>
 
-        {/* Footer: Points + Action */}
+        {co2 && (
+          <View style={styles.metaRow}>
+            <View style={styles.metaPill}>
+              <View style={styles.metaDot} />
+              <Text style={styles.metaText}>{co2} kg CO2 saved</Text>
+            </View>
+          </View>
+        )}
+
+        {isMotionTask && isTracking && (
+          <View style={styles.metricsGrid}>
+            {motionMetrics.map((metric) => (
+              <View key={metric.key} style={styles.metricCard}>
+                <Text style={styles.metricLabel}>{metric.label}</Text>
+                <Text style={styles.metricValue}>{metric.value}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {!!validationMessage && (
+          <Text
+            style={[
+              styles.validationStatusText,
+              (validationStatus === 'error' || validationStatus === 'rejected') && styles.validationStatusTextError,
+            ]}
+          >
+            {validationMessage}
+          </Text>
+        )}
+
         <View style={styles.footer}>
-          <View style={styles.rewardSection}>
-            <Text style={styles.emoji}>{emoji}</Text>
-            <Text style={styles.rewardLabel}>REWARD</Text>
-            <Text style={styles.pointsText}>
-              {points} <Text style={styles.pointsUnit}>pts</Text>
-            </Text>
-            {co2 && (
-              <Text style={styles.co2Text}>🌱 {co2} kg CO₂</Text>
-            )}
-            {isTracking && (
-              <Text style={styles.trackingMetaText}>📍 {collectedPoints} gps • 👣 {stepCount} steps</Text>
-            )}
-            {!!validationMessage && (
-              <Text
-                style={[
-                  styles.validationStatusText,
-                  (validationStatus === 'error' || validationStatus === 'rejected') && styles.validationStatusTextError,
-                ]}
-              >
-                {validationMessage}
+          <Pressable
+            style={styles.detailsButton}
+            onPress={() => setShowInfo(true)}
+            hitSlop={10}
+          >
+            <Text style={styles.detailsButtonText}>Details</Text>
+          </Pressable>
+
+          <Pressable
+            style={[
+              styles.primaryButton,
+              isTracking && styles.stopButton,
+              validating && styles.primaryButtonDisabled,
+            ]}
+            onPress={handleActionPress}
+            disabled={validating}
+          >
+            {validating ? (
+              <ActivityIndicator size="small" color="#F7F6F2" />
+            ) : (
+              <Text style={styles.primaryButtonText}>
+                {isMotionTask ? (isTracking ? 'Stop & Validate' : 'Start') : 'Complete'}
               </Text>
             )}
-          </View>
-
-          <View style={styles.actionButtons}>
-            <Pressable 
-              style={styles.infoButton}
-              onPress={() => setShowInfo(true)}
-              hitSlop={10}
-            >
-              <Text style={styles.infoIcon}>ℹ</Text>
-            </Pressable>
-            
-            <Pressable 
-              style={[
-                styles.validateButton,
-                isTracking && styles.stopButton,
-                validating && styles.validatingButton,
-              ]}
-              onPress={handleActionPress}
-              disabled={validating}
-            >
-              {validating ? (
-                <ActivityIndicator size="small" color="#F5EFE6" />
-              ) : (
-                <Text style={styles.validateText}>
-                  {isMotionTask ? (isTracking ? 'Stop & Validate' : 'Start Walk') : 'Complete'}
-                </Text>
-              )}
-            </Pressable>
-          </View>
+          </Pressable>
         </View>
       </View>
 
@@ -732,10 +816,10 @@ export default function TaskCard({ category, title, description, points, emoji, 
             </Text>
             <Text style={styles.successPrimaryValue}>+{successResult?.earnedPoints || 0} points</Text>
             {!!successResult?.savedCo2Kg && (
-              <Text style={styles.successSecondaryValue}>{successResult.savedCo2Kg} kg CO₂ saved</Text>
+              <Text style={styles.successSecondaryValue}>{successResult.savedCo2Kg} kg CO2 saved</Text>
             )}
             {typeof successResult?.distanceKm === 'number' && (
-              <Text style={styles.successSecondaryValue}>Distance: {successResult.distanceKm.toFixed(2)} km</Text>
+              <Text style={styles.successSecondaryValue}>Distance: {formatDistanceLabel(successResult.distanceKm)}</Text>
             )}
             <Pressable style={styles.successActionButton} onPress={() => setShowSuccessModal(false)}>
               <Text style={styles.successActionText}>Awesome</Text>
@@ -744,7 +828,7 @@ export default function TaskCard({ category, title, description, points, emoji, 
         </View>
       </Modal>
 
-      <TaskInfoModal 
+      <TaskInfoModal
         visible={showInfo}
         onClose={() => setShowInfo(false)}
         title={title}
