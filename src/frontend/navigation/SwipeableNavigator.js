@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import styles from '../components/Common/Styles/SwipeableNavigatorStyles';
 
@@ -19,7 +19,7 @@ const PAGES = [
 ];
 
 export default function SwipeableNavigator({ pagerRef, currentPage, onPageChange }) {
-  const disablePagerOnAndroid = Platform.OS === 'android';
+  const disablePagerOnAndroid = false;
 
   if (disablePagerOnAndroid) {
     const CurrentPageComponent = PAGES[currentPage]?.component || Home;

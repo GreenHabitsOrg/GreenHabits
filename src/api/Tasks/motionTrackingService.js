@@ -40,6 +40,12 @@ function normalizeSession(rawSession) {
         latitude: Number(point.latitude),
         longitude: Number(point.longitude),
         timestamp: Number(point.timestamp),
+        accuracy: Number.isFinite(Number(point.accuracy)) && Number(point.accuracy) >= 0
+          ? Number(point.accuracy)
+          : undefined,
+        speed: Number.isFinite(Number(point.speed)) && Number(point.speed) >= 0
+          ? Number(point.speed)
+          : undefined,
       }))
     : [];
 
@@ -50,7 +56,9 @@ function normalizeSession(rawSession) {
     startedAt: Number(rawSession.startedAt) || Date.now(),
     updatedAt: Number(rawSession.updatedAt) || Date.now(),
     routeTimeline,
-    stepCount: Number.isInteger(rawSession.stepCount) && rawSession.stepCount >= 0 ? rawSession.stepCount : 0,
+    stepCount: Number.isFinite(Number(rawSession.stepCount)) && Number(rawSession.stepCount) >= 0
+      ? Math.floor(Number(rawSession.stepCount))
+      : 0,
     isMocked: rawSession.isMocked === true,
   };
 }
@@ -59,16 +67,28 @@ function normalizeLocationPoint(location) {
   const latitude = Number(location?.coords?.latitude);
   const longitude = Number(location?.coords?.longitude);
   const timestamp = Number(location?.timestamp || Date.now());
+  const accuracy = Number(location?.coords?.accuracy);
+  const speed = Number(location?.coords?.speed);
 
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !Number.isFinite(timestamp)) {
     return null;
   }
 
-  return {
+  const normalized = {
     latitude,
     longitude,
     timestamp,
   };
+
+  if (Number.isFinite(accuracy) && accuracy >= 0) {
+    normalized.accuracy = accuracy;
+  }
+
+  if (Number.isFinite(speed) && speed >= 0) {
+    normalized.speed = speed;
+  }
+
+  return normalized;
 }
 
 function createLocationTaskOptions() {
@@ -289,9 +309,12 @@ export const motionTrackingService = {
   },
 
   async updateStepCount(stepCount) {
-    if (!Number.isInteger(stepCount) || stepCount < 0) {
+    const parsedSteps = Number(stepCount);
+    if (!Number.isFinite(parsedSteps) || parsedSteps < 0) {
       return this.getActiveSession();
     }
+
+    const normalizedSteps = Math.floor(parsedSteps);
 
     return queueSessionMutation((currentSession) => {
       const normalizedSession = normalizeSession(currentSession);
@@ -301,7 +324,7 @@ export const motionTrackingService = {
 
       return {
         ...normalizedSession,
-        stepCount,
+        stepCount: normalizedSteps,
         updatedAt: Date.now(),
       };
     });
