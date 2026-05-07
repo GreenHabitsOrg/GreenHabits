@@ -1,10 +1,9 @@
 import json
 import logging
 
-from firebase_functions import firestore_fn, https_fn
+from firebase_functions import firestore_fn, https_fn, scheduler_fn
 from firebase_functions.options import MemoryOption
 from firebase_functions.params import SecretParam
-from firebase_functions import firestore_fn, https_fn, scheduler_fn
 
 from services.ingest_service import ingest_task as _ingest_task
 from services.visual_ingest_service import ingest_visual_task as _ingest_visual_task
@@ -91,8 +90,6 @@ def on_validation_job_created(event: firestore_fn.Event) -> None:
 		process_visual_validation_job(event)
 	else:
 		process_validation_job_document_created(event)
-    """Firestore trigger that processes ValidationJob documents durably."""
-    process_validation_job_document_created(event)
 
 
 @firestore_fn.on_document_updated(document="validation_jobs/{jobId}")
