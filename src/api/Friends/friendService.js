@@ -1,14 +1,15 @@
-import { 
-  doc, 
-  getDoc, 
-  getDocs, 
-  deleteDoc, 
+import {
+  doc,
+  getDoc,
+  getDocs,
+  deleteDoc,
   updateDoc,
-  collection, 
-  query, 
+  collection,
+  query,
   where,
   runTransaction,
-  serverTimestamp  
+  serverTimestamp,
+  onSnapshot
 } from 'firebase/firestore';
 import { db, auth } from '../../firebase_config/firebase';
 
@@ -17,8 +18,40 @@ function isB2CProfile(userData) {
   return role === 'user';
 }
 
+async function _enrichFriendDocs(docs) {
+  const promises = docs.map(async (friendDoc) => {
+    const friendData = friendDoc.data();
+    const friendId = friendData.friendId;
+
+    const friendUserRef = doc(db, 'users', friendId);
+    const friendUserSnap = await getDoc(friendUserRef);
+
+    if (!friendUserSnap.exists()) return null;
+
+    const friendUserData = friendUserSnap.data();
+    if (!isB2CProfile(friendUserData)) return null;
+
+    return {
+      id: friendId,
+      username: friendUserData.displayName,
+      photoURL: friendUserData.photoURL || null,
+      addedAt: friendData.addedAt,
+      stats: {
+        totalPoints: friendUserData.stats?.totalPoints || 0,
+        completedHabits: friendUserData.stats?.completedHabits || 0,
+        currentStreak: friendUserData.stats?.currentStreak || 0,
+        carbonSaved: friendUserData.stats?.carbonSaved || 0,
+        treesPlanted: friendUserData.stats?.treesPlanted || 0,
+      }
+    };
+  });
+
+  const friends = await Promise.all(promises);
+  return friends.filter(f => f !== null);
+}
+
 export const friendsService = {
-  
+
   // ═══════════════════════════════════════════════════════════
   // 1. GET FRIENDS LIST (EU - Funcție complexă cu multiple queries)
   // ═══════════════════════════════════════════════════════════
@@ -27,57 +60,33 @@ export const friendsService = {
       const currentUser = auth.currentUser;
       if (!currentUser) throw new Error('User not authenticated');
 
-      // 1. Preia lista de prieteni (doar ID-uri și date basic)
       const friendsRef = collection(db, 'users', currentUser.uid, 'friends');
       const friendsSnapshot = await getDocs(friendsRef);
 
       if (friendsSnapshot.empty) {
-        return []; // Nu are prieteni
+        return [];
       }
 
-      // 2. Pentru fiecare prieten, preia datele complete + stats
-      const friendsPromises = friendsSnapshot.docs.map(async (friendDoc) => {
-        const friendData = friendDoc.data();
-        const friendId = friendData.friendId;
-
-        // Preia documentul complet al prietenului
-        const friendUserRef = doc(db, 'users', friendId);
-        const friendUserSnap = await getDoc(friendUserRef);
-
-        if (!friendUserSnap.exists()) {
-          return null; // User-ul a fost șters
-        }
-
-        const friendUserData = friendUserSnap.data();
-        if (!isB2CProfile(friendUserData)) {
-          return null;
-        }
-
-        // Returnează datele combinate
-        return {
-          id: friendId,
-          username: friendUserData.displayName,
-          photoURL: friendUserData.photoURL || null,
-          addedAt: friendData.addedAt,
-          // Statistici pentru leaderboard
-          stats: {
-            totalPoints: friendUserData.stats?.totalPoints || 0,
-            completedHabits: friendUserData.stats?.completedHabits || 0,
-            currentStreak: friendUserData.stats?.currentStreak || 0,
-            carbonSaved: friendUserData.stats?.carbonSaved || 0,
-            treesPlanted: friendUserData.stats?.treesPlanted || 0,
-          }
-        };
-      });
-
-      // 3. Așteaptă toate query-urile și filtrează null-urile
-      const friends = await Promise.all(friendsPromises);
-      return friends.filter(friend => friend !== null);
+      return await _enrichFriendDocs(friendsSnapshot.docs);
 
     } catch (error) {
       console.error('Error getting friends list:', error);
       throw error;
     }
+  },
+
+  // ═══════════════════════════════════════════════════════════
+  // 1b. SUBSCRIBE TO FRIENDS LIST (real-time listener)
+  // ═══════════════════════════════════════════════════════════
+  subscribeToFriendsList(uid, onUpdate, onError) {
+    const friendsRef = collection(db, 'users', uid, 'friends');
+    return onSnapshot(
+      friendsRef,
+      (snapshot) => {
+        _enrichFriendDocs(snapshot.docs).then(onUpdate).catch(onError);
+      },
+      onError
+    );
   },
 
   // ═══════════════════════════════════════════════════════════
