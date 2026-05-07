@@ -1,7 +1,5 @@
 import React from 'react';
-import { StatusBar, View, Text, Image } from 'react-native';
-import { Animated } from 'react-native';
-import { Platform } from 'react-native';
+import { Animated, Image, StatusBar, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import HeroSection from '../components/Home/HeroSection';
@@ -13,7 +11,6 @@ import styles from '../components/Home/Styles/HomePageStyles';
 
 export default function Home() {
   const scrollY = new Animated.Value(0);
-  const shouldRenderMap = Platform.OS !== 'android';
 
   return (
     <View style={styles.mainContainer}>
@@ -60,7 +57,7 @@ export default function Home() {
           <HeroSection bannerSource={require('../components/Home/assets/green_leafs.png')} />
           <EcoStats />
           <EcoThought containerImage={require('../components/Home/assets/red_leafs.png')} />
-          {shouldRenderMap ? <RecyclingMap /> : null}
+          <RecyclingMap />
           <Leaderboard />
       </Animated.ScrollView>
     </View>
