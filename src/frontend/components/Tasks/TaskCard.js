@@ -932,42 +932,13 @@ export default function TaskCard({
               <ActivityIndicator size="small" color="#F7F6F2" />
             ) : (
               <Text style={styles.primaryButtonText}>
-                {isMotionTask ? (isTracking ? 'Stop & Validate' : 'Start') : 'Complete'}
+                {isMotionTask
+                  ? (isTracking ? 'Stop & Validate' : 'Start')
+                  : isVisionTask
+                    ? 'Take Photo'
+                    : 'Complete'}
               </Text>
             )}
-          </View>
-
-          <View style={styles.actionButtons}>
-            <Pressable 
-              style={styles.infoButton}
-              onPress={() => setShowInfo(true)}
-              hitSlop={10}
-            >
-              <Text style={styles.infoIcon}>ℹ</Text>
-            </Pressable>
-            
-            <Pressable 
-              style={[
-                styles.validateButton,
-                isTracking && styles.stopButton,
-                validating && styles.validatingButton,
-              ]}
-              onPress={handleActionPress}
-              disabled={validating}
-            >
-              {validating ? (
-                <ActivityIndicator size="small" color="#F5EFE6" />
-              ) : (
-                <Text style={styles.validateText}>
-                  {isMotionTask
-                    ? (isTracking ? 'Stop & Validate' : 'Start Walk')
-                    : isVisionTask
-                      ? 'Take Photo'
-                      : 'Complete'}
-                </Text>
-              )}
-            </Pressable>
-          </View>
           </Pressable>
         </View>
       </View>
