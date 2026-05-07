@@ -996,10 +996,18 @@ export default function TaskCard({
             <Text style={styles.category}>{category}</Text>
           </View>
 
-          <View style={styles.rewardPill}>
-            <Text style={styles.rewardPillLabel}>Reward</Text>
-            <Text style={styles.rewardPillValue}>{points} pts</Text>
-          </View>
+          {/* Green reward pill — shows "{points} pts". Hidden for motion tasks per request.
+              <View style={styles.rewardPill}>
+                <Text style={styles.rewardPillLabel}>Reward</Text>
+                <Text style={styles.rewardPillValue}>{points} pts</Text>
+              </View>
+          */}
+          {!isMotionTask && (
+            <View style={styles.rewardPill}>
+              <Text style={styles.rewardPillLabel}>Reward</Text>
+              <Text style={styles.rewardPillValue}>{points} pts</Text>
+            </View>
+          )}
         </View>
 
         <Pressable onPress={() => setShowInfo(true)}>
