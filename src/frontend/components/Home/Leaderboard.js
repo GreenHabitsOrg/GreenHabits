@@ -14,59 +14,46 @@ const Leaderboard = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadLeaderboardData();
-  }, [user]);
-
-  const loadLeaderboardData = async () => {
-    try {
-      setLoading(true);
-
-      if (!user) {
+    if (!user) { setLoading(false); return; }
+    setLoading(true);
+    return friendsService.subscribeToFriendsList(
+      user.uid,
+      async (friends) => {
+        try {
+          const currentUserData = await userService.getUserProfile(user.uid);
+          const allUsers = [
+            {
+              id: user.uid,
+              username: currentUserData?.displayName || 'You',
+              photoURL: currentUserData?.photoURL || null,
+              points: currentUserData?.stats?.totalPoints || 0,
+              tasks: currentUserData?.stats?.completedHabits || 0,
+              isCurrentUser: true,
+            },
+            ...friends.map(friend => ({
+              id: friend.id,
+              username: friend.username,
+              photoURL: friend.photoURL,
+              points: friend.stats.totalPoints,
+              tasks: friend.stats.completedHabits,
+              isCurrentUser: false,
+            }))
+          ];
+          const sortedUsers = allUsers.sort((a, b) => b.points - a.points);
+          setLeaderboardData(sortedUsers);
+          setCurrentUserRank(sortedUsers.findIndex(u => u.isCurrentUser) + 1);
+          setLoading(false);
+        } catch (error) {
+          console.error('Error loading leaderboard:', error);
+          setLoading(false);
+        }
+      },
+      (error) => {
+        console.error('Leaderboard listener error:', error);
         setLoading(false);
-        return;
       }
-
-      // 1. Fetch friends list
-      const friends = await friendsService.getFriendsList();
-
-      // 2. Fetch current user data
-      const currentUserData = await userService.getUserProfile(user.uid);
-
-      // 3. Combine all users (friends + current user)
-      const allUsers = [
-        {
-          id: user.uid,
-          username: currentUserData?.displayName || 'You',
-          photoURL: currentUserData?.photoURL || null,
-          points: currentUserData?.stats?.totalPoints || 0,
-          tasks: currentUserData?.stats?.completedHabits || 0,
-          isCurrentUser: true,
-        },
-        ...friends.map(friend => ({
-          id: friend.id,
-          username: friend.username,
-          photoURL: friend.photoURL,
-          points: friend.stats.totalPoints,
-          tasks: friend.stats.completedHabits,
-          isCurrentUser: false,
-        }))
-      ];
-
-      // 4. Sort by points (descending)
-      const sortedUsers = allUsers.sort((a, b) => b.points - a.points);
-
-      // 5. Find current user rank
-      const userRank = sortedUsers.findIndex(u => u.isCurrentUser) + 1;
-      
-      setLeaderboardData(sortedUsers);
-      setCurrentUserRank(userRank);
-      setLoading(false);
-
-    } catch (error) {
-      console.error('Error loading leaderboard:', error);
-      setLoading(false);
-    }
-  };
+    );
+  }, [user]);
 
   const getMedalConfig = (index) => {
     switch(index) {

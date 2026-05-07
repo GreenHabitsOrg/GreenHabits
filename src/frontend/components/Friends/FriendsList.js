@@ -6,9 +6,11 @@ import FriendItem from './FriendItem';
 import FriendDetailsModal from './FriendDetailsModal';
 import FriendsListHeader from './FriendsListHeader';
 import { friendRequestService } from '../../../api/Friends/friendRequestService';
+import { useAuthContext } from '../../../context/AuthContext';
 import styles from './Styles/FriendsListStyles';
 
-const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => {
+const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend }) => {
+  const { user } = useAuthContext();
   const [isAddFriendModalVisible, setIsAddFriendModalVisible] = useState(false);
   const [isPendingRequestsModalVisible, setIsPendingRequestsModalVisible] = useState(false);
   const [isFriendDetailsVisible, setIsFriendDetailsVisible] = useState(false);
@@ -16,37 +18,28 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
 
   useEffect(() => {
-    loadPendingRequestsCount();
-  }, []);
-
-  const loadPendingRequestsCount = async () => {
-    try {
-      const receivedRequests = await friendRequestService.getReceivedRequests();
-      setPendingRequestsCount(receivedRequests.length);
-    } catch (error) {
-      console.error('Error loading pending requests count:', error);
-      setPendingRequestsCount(0);
-    }
-  };
+    if (!user) { setPendingRequestsCount(0); return; }
+    return friendRequestService.subscribeToReceivedRequests(
+      user.uid,
+      (requests) => setPendingRequestsCount(requests.length),
+      (err) => { console.error('Received requests listener error:', err); setPendingRequestsCount(0); }
+    );
+  }, [user]);
 
   const handleAddFriend = () => {
-    // Reîncarcă după ce adaugi (opțional, pentru a actualiza badge-ul de requests)
-    if (onRefresh) {
-      onRefresh();
-    }
+    // friends list updates via real-time listener
   };
 
   const handleAcceptFriend = async () => {
-    // Reîncarcă lista după accept
     if (onAcceptFriend) {
       await onAcceptFriend();
     }
-    await loadPendingRequestsCount();
+    // badge updates via real-time listener
   };
 
-  const handleClosePendingRequestsModal = async () => {
+  const handleClosePendingRequestsModal = () => {
     setIsPendingRequestsModalVisible(false);
-    await loadPendingRequestsCount();
+    // badge updates via real-time listener
   };
 
   const handleOpenFriendDetails = (friend) => {
@@ -74,7 +67,7 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
       />
 
       <View style={styles.friendsCard}>
-        <ScrollView 
+        <ScrollView
           style={styles.scrollView}
           showsVerticalScrollIndicator={true}
           nestedScrollEnabled={true}
@@ -92,7 +85,7 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
                 username={friend.username}
                 photoURL={friend.photoURL}
                 tasks={friend.stats?.completedHabits || 0}
-                co2={`${friend.stats?.carbonSaved || 0}kg`}
+                co2={`${parseFloat((friend.stats?.carbonSaved || 0).toFixed(2))}kg`}
                 streak={friend.stats?.currentStreak || 0}
                 onPress={() =>
                   handleOpenFriendDetails({
@@ -100,7 +93,7 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
                     username: friend.username,
                     photoURL: friend.photoURL,
                     tasks: friend.stats?.completedHabits || 0,
-                    co2: `${friend.stats?.carbonSaved || 0}kg`,
+                    co2: `${parseFloat((friend.stats?.carbonSaved || 0).toFixed(2))}kg`,
                     streak: friend.stats?.currentStreak || 0
                   })
                 }
@@ -110,7 +103,7 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend, onRefresh }) => 
         </ScrollView>
       </View>
 
-      <AddFriendModal 
+      <AddFriendModal
         visible={isAddFriendModalVisible}
         onClose={() => setIsAddFriendModalVisible(false)}
         onAddFriend={handleAddFriend}

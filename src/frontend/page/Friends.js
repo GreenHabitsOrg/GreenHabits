@@ -6,44 +6,43 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import FriendsLeaderboard from '../components/Friends/FriendsLeaderboard';
 import FriendsList from '../components/Friends/FriendsList';
 import { friendsService } from '../../api/Friends/friendService';
+import { useAuthContext } from '../../context/AuthContext';
 import styles from '../components/Friends/Styles/FriendsPageStyles';
 
 export default function Friends() {
   const scrollY = new Animated.Value(0);
+  const { user } = useAuthContext();
   const [friends, setFriends] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Fetch friends la încărcarea paginii
   useEffect(() => {
-    loadFriends();
-  }, []);
+    if (!user) return;
+    setLoading(true);
+    return friendsService.subscribeToFriendsList(
+      user.uid,
+      (updatedFriends) => {
+        setFriends(updatedFriends);
+        setLoading(false);
+      },
+      (err) => {
+        console.error('Friends listener error:', err);
+        setError('Failed to load friends');
+        setLoading(false);
+      }
+    );
+  }, [user]);
 
-  const loadFriends = async () => {
-    try {
-      setLoading(true);
-      const friendsList = await friendsService.getFriendsList();
-      setFriends(friendsList);
-    } catch (error) {
-      console.error('Error loading friends:', error);
-      setError('Failed to load friends');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAcceptFriend = async () => {
-    // Reîncarcă lista după accept
-    await loadFriends();
+  const handleAcceptFriend = () => {
+    // listener updates the list automatically
   };
 
   const handleRemoveFriend = async (friendId) => {
     try {
       await friendsService.removeFriend(friendId);
-      // Reîncarcă lista
-      await loadFriends();
-    } catch (error) {
-      console.error('Error removing friend:', error);
+      // listener updates the list automatically
+    } catch (err) {
+      console.error('Error removing friend:', err);
     }
   };
 
@@ -59,11 +58,11 @@ export default function Friends() {
   return (
     <View style={styles.mainContainer}>
       <StatusBar barStyle="dark-content" backgroundColor="#F5EFE6" />
-      
+
       {/* Decorative Blobs */}
       <View style={styles.backgroundBlobTop} />
       <View style={styles.backgroundBlobBottom} />
-      
+
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
 
         <Animated.ScrollView
@@ -81,7 +80,7 @@ export default function Friends() {
               <Text style={styles.headerTitle}>Your Friends</Text>
               <Text style={styles.headerTitleAccent}>Community</Text>
             </View>
-            
+
             <View style={styles.friendCountBadge}>
               <Text style={styles.friendCountValue}>{friends.length}</Text>
               <Text style={styles.friendCountLabel}>Friends</Text>
@@ -93,11 +92,10 @@ export default function Friends() {
           </Text>
 
           <FriendsLeaderboard friends={friends} />
-          <FriendsList 
-            friends={friends} 
+          <FriendsList
+            friends={friends}
             onAcceptFriend={handleAcceptFriend}
             onRemoveFriend={handleRemoveFriend}
-            onRefresh={loadFriends}
           />
         </Animated.ScrollView>
       </SafeAreaView>

@@ -1,14 +1,15 @@
-import { 
-  doc, 
-  getDoc, 
-  setDoc, 
-  deleteDoc, 
-  collection, 
-  getDocs, 
-  query, 
+import {
+  doc,
+  getDoc,
+  setDoc,
+  deleteDoc,
+  collection,
+  getDocs,
+  query,
   where,
   runTransaction,
-  serverTimestamp 
+  serverTimestamp,
+  onSnapshot
 } from 'firebase/firestore';
 import { db, auth } from '../../firebase_config/firebase';
 
@@ -182,6 +183,18 @@ export const friendRequestService = {
       throw error;
     }
     },
+
+  // ═══════════════════════════════════════════════════════════
+  // 2b. SUBSCRIBE TO RECEIVED REQUESTS (real-time listener)
+  // ═══════════════════════════════════════════════════════════
+  subscribeToReceivedRequests(uid, onUpdate, onError) {
+    const ref = collection(db, 'users', uid, 'friendRequestsReceived');
+    return onSnapshot(
+      ref,
+      (snapshot) => onUpdate(snapshot.docs.map(d => ({ id: d.id, ...d.data() }))),
+      onError
+    );
+  },
 
   // ═══════════════════════════════════════════════════════════
   // 3. GET SENT REQUESTS (TU - Funcție simplă de citire)
