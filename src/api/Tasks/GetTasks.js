@@ -133,7 +133,7 @@ export async function GetTasks() {
         });
         
         // FOR TESTING: Only return tasks with the Visual AI verification
-        const testingTasks = tasks.filter(task => task.verification === "Visual AI (Camera)");
+        const testingTasks = tasks.filter(task => task.verification === "Visual AI (Camera)" || task.verification === "GPS & Motion");
         if (testingTasks.length > 0) {
             return testingTasks;
         }

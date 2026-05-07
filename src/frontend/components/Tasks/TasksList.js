@@ -28,12 +28,16 @@ export default function TasksList({ onTaskCompleted }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const display_tasks = (tasks || [])
+  const tagged_tasks = (tasks || [])
     .filter((task) => shouldDisplayInDailyTasks(task))
     .map((task) => ({
       ...task,
       taskType: normalizeFieldValue(getTaskValidationValue(task)) === 'gps & motion' ? 'motion' : 'vision',
     }));
+
+  const motionTasks = tagged_tasks.filter((task) => task.taskType === 'motion').slice(0, 2);
+  const visualTasks = tagged_tasks.filter((task) => task.taskType === 'vision').slice(0, 3);
+  const display_tasks = [...motionTasks, ...visualTasks];
 
   useEffect(() => {
     async function fetchTasks() {
