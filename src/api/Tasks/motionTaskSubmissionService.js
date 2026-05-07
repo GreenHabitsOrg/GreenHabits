@@ -81,6 +81,7 @@ export function normalizeMotionValidationPayload(payload) {
     taskType: payload.taskType || 'motion',
     routeTimeline,
     stepCount: payload.stepCount,
+    distanceMeters: payload.distanceMeters,
     isMocked: payload.isMocked,
   };
 }
@@ -125,6 +126,14 @@ export function validateMotionValidationPayload(payload) {
     throw createSubmitError('invalid_payload', 'Invalid stepCount: must be a non-negative integer.', {
       fieldName: 'stepCount',
     });
+  }
+
+  if (payload.distanceMeters !== undefined && payload.distanceMeters !== null) {
+    if (!Number.isInteger(payload.distanceMeters) || payload.distanceMeters < 0) {
+      throw createSubmitError('invalid_payload', 'Invalid distanceMeters: must be a non-negative integer.', {
+        fieldName: 'distanceMeters',
+      });
+    }
   }
 
   if (typeof payload.isMocked !== 'boolean') {

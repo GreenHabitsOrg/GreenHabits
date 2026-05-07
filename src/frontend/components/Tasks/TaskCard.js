@@ -8,8 +8,10 @@ import { statsService } from '../../../api/Stats/statsService';
 import { userService } from '../../../api/User/userService';
 import { motionValidationService } from '../../../api/Tasks/motionValidationService';
 import { motionTrackingService } from '../../../api/Tasks/motionTrackingService';
+import { createRealtimeStepDetector } from '../../../api/Tasks/realtimeStepDetector';
 import { getPolishedMessage } from '../../../api/Tasks/motionValidationMessages';
 import {
+  calculateDistanceFromStepsMeters,
   calculateDistanceFromStepsKm,
   formatDistanceLabel,
   formatDuration,
@@ -21,6 +23,10 @@ const TRACKING_SYNC_MS = 4000;
 const MIN_ROUTE_POINTS = 2;
 const FALLBACK_COMPANY_ID = 'greenhabits';
 const MOTION_LISTENER_TIMEOUT_MS = 120000;
+const STEP_PERSIST_INTERVAL_MS = 2000;
+const STEP_RECONCILE_MS = 20000;
+const REALTIME_STEP_SAMPLE_RATE_MS = 30;
+const REALTIME_STEP_MIN_INTERVAL_MS = 360;
 
 export default function TaskCard({
   category,
@@ -41,7 +47,8 @@ export default function TaskCard({
   const [validationError, setValidationError] = useState('');
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successResult, setSuccessResult] = useState(null);
-  const [stepCount, setStepCount] = useState(0);
+  const [pedometerStepCount, setPedometerStepCount] = useState(0);
+  const [liveStepCount, setLiveStepCount] = useState(0);
   const [collectedPoints, setCollectedPoints] = useState(0);
   const [distanceKm, setDistanceKm] = useState(0);
   const [trackingStartedAt, setTrackingStartedAt] = useState(null);
@@ -50,11 +57,16 @@ export default function TaskCard({
   const pedometerSubscriptionRef = useRef(null);
   const permissionIntervalRef = useRef(null);
   const trackingSyncIntervalRef = useRef(null);
+  const stepReconcileIntervalRef = useRef(null);
   const appStateSubscriptionRef = useRef(null);
   const validationUnsubscribeRef = useRef(null);
   const activeJobIdRef = useRef(null);
   const completionLoggedRef = useRef(false);
   const pedometerBaseRef = useRef(0);
+  const pedometerStepRef = useRef(0);
+  const liveStepRef = useRef(0);
+  const lastPersistAtRef = useRef(0);
+  const realtimeStepDetectorRef = useRef(null);
   const routePointsRef = useRef([]);
   const mockDetectedRef = useRef(false);
 
@@ -77,8 +89,12 @@ export default function TaskCard({
     routePointsRef.current = [];
     mockDetectedRef.current = false;
     pedometerBaseRef.current = 0;
+    pedometerStepRef.current = 0;
+    liveStepRef.current = 0;
+    lastPersistAtRef.current = 0;
     setCollectedPoints(0);
-    setStepCount(0);
+    setPedometerStepCount(0);
+    setLiveStepCount(0);
     setDistanceKm(0);
     setTrackingStartedAt(null);
     setElapsedSeconds(0);
@@ -98,6 +114,16 @@ export default function TaskCard({
     if (trackingSyncIntervalRef.current) {
       clearInterval(trackingSyncIntervalRef.current);
       trackingSyncIntervalRef.current = null;
+    }
+
+    if (stepReconcileIntervalRef.current) {
+      clearInterval(stepReconcileIntervalRef.current);
+      stepReconcileIntervalRef.current = null;
+    }
+
+    if (realtimeStepDetectorRef.current) {
+      realtimeStepDetectorRef.current.stop();
+      realtimeStepDetectorRef.current = null;
     }
   };
 
@@ -149,6 +175,39 @@ export default function TaskCard({
     return permissionResult?.granted === true || permissionResult?.status === 'granted';
   };
 
+  const persistPedometerStepCount = (nextSteps, { force = false } = {}) => {
+    const now = Date.now();
+    if (!force && now - lastPersistAtRef.current < STEP_PERSIST_INTERVAL_MS) {
+      return;
+    }
+
+    lastPersistAtRef.current = now;
+    motionTrackingService.updateStepCount(nextSteps).catch((error) => {
+      console.error('Failed to persist step count in tracking session:', error);
+    });
+  };
+
+  const syncPedometerStepCount = (nextSteps, options = {}) => {
+    const parsedSteps = Number(nextSteps);
+    const safeSteps = Number.isFinite(parsedSteps) && parsedSteps >= 0 ? Math.floor(parsedSteps) : 0;
+
+    pedometerStepRef.current = safeSteps;
+    setPedometerStepCount(safeSteps);
+
+    if (safeSteps > liveStepRef.current) {
+      liveStepRef.current = safeSteps;
+      setLiveStepCount(safeSteps);
+    }
+
+    persistPedometerStepCount(safeSteps, options);
+  };
+
+  const incrementLiveStepCount = () => {
+    const nextSteps = liveStepRef.current + 1;
+    liveStepRef.current = nextSteps;
+    setLiveStepCount(nextSteps);
+  };
+
   const startPermissionMonitor = () => {
     if (permissionIntervalRef.current) {
       clearInterval(permissionIntervalRef.current);
@@ -170,8 +229,11 @@ export default function TaskCard({
           setValidationMessage('');
         }
       }
+      pedometerStepRef.current = 0;
+      liveStepRef.current = 0;
       setCollectedPoints(0);
-      setStepCount(0);
+      setPedometerStepCount(0);
+      setLiveStepCount(0);
       setDistanceKm(0);
       setTrackingStartedAt(null);
       setElapsedSeconds(0);
@@ -184,8 +246,11 @@ export default function TaskCard({
         setValidationStatus('idle');
         setValidationMessage('');
       }
+      pedometerStepRef.current = 0;
+      liveStepRef.current = 0;
       setCollectedPoints(0);
-      setStepCount(0);
+      setPedometerStepCount(0);
+      setLiveStepCount(0);
       setDistanceKm(0);
       setTrackingStartedAt(null);
       setElapsedSeconds(0);
@@ -202,7 +267,10 @@ export default function TaskCard({
     routePointsRef.current = routeTimeline;
     mockDetectedRef.current = activeSession.isMocked === true;
     setCollectedPoints(routeTimeline.length);
-    setStepCount(nextStepCount);
+    pedometerStepRef.current = nextStepCount;
+    liveStepRef.current = Math.max(liveStepRef.current, nextStepCount);
+    setPedometerStepCount(nextStepCount);
+    setLiveStepCount(liveStepRef.current);
     setTrackingStartedAt(startedAt);
     setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
     setIsTracking(true);
@@ -282,8 +350,7 @@ export default function TaskCard({
 
     const recoveredSteps = await recoverStepCountFromHistory(startedAt, initialSteps);
     pedometerBaseRef.current = recoveredSteps;
-    setStepCount(recoveredSteps);
-    await motionTrackingService.updateStepCount(recoveredSteps);
+    syncPedometerStepCount(recoveredSteps, { force: true });
 
     if (typeof Pedometer.watchStepCount !== 'function') {
       return;
@@ -291,13 +358,58 @@ export default function TaskCard({
 
     pedometerSubscriptionRef.current = Pedometer.watchStepCount((result) => {
       const observedSteps = Number.isInteger(result?.steps) && result.steps >= 0 ? result.steps : 0;
-      const nextTotalSteps = pedometerBaseRef.current + observedSteps;
+      const nextTotalSteps = Math.max(pedometerStepRef.current, pedometerBaseRef.current + observedSteps);
 
-      setStepCount(nextTotalSteps);
-      motionTrackingService.updateStepCount(nextTotalSteps).catch((error) => {
-        console.error('Failed to persist step count in tracking session:', error);
-      });
+      syncPedometerStepCount(nextTotalSteps);
     });
+  };
+
+  const startStepReconcile = (startedAt) => {
+    if (stepReconcileIntervalRef.current) {
+      clearInterval(stepReconcileIntervalRef.current);
+    }
+
+    stepReconcileIntervalRef.current = setInterval(async () => {
+      if (!Number.isFinite(Number(startedAt))) {
+        return;
+      }
+
+      try {
+        const result = await Pedometer.getStepCountAsync(new Date(Number(startedAt)), new Date());
+        if (Number.isInteger(result?.steps) && result.steps > pedometerStepRef.current) {
+          syncPedometerStepCount(result.steps);
+        }
+      } catch {
+        // Some platforms do not support historical pedometer totals.
+      }
+    }, STEP_RECONCILE_MS);
+  };
+
+  const stopRealtimeStepTracking = () => {
+    if (realtimeStepDetectorRef.current) {
+      realtimeStepDetectorRef.current.stop();
+      realtimeStepDetectorRef.current = null;
+    }
+  };
+
+  const startRealtimeStepTracking = async () => {
+    stopRealtimeStepTracking();
+
+    const detector = createRealtimeStepDetector({
+      onStep: incrementLiveStepCount,
+      options: {
+        sampleRateMs: REALTIME_STEP_SAMPLE_RATE_MS,
+        minStepIntervalMs: REALTIME_STEP_MIN_INTERVAL_MS,
+      },
+    });
+
+    const started = await detector.start();
+    if (!started) {
+      return false;
+    }
+
+    realtimeStepDetectorRef.current = detector;
+    return true;
   };
 
   const checkMidTaskPermissions = async (options = {}) => {
@@ -383,8 +495,11 @@ export default function TaskCard({
 
       routePointsRef.current = [];
       mockDetectedRef.current = false;
+      pedometerStepRef.current = 0;
+      liveStepRef.current = 0;
       setCollectedPoints(0);
-      setStepCount(0);
+      setPedometerStepCount(0);
+      setLiveStepCount(0);
       setDistanceKm(0);
       setTrackingStartedAt(Date.now());
       setElapsedSeconds(0);
@@ -404,6 +519,8 @@ export default function TaskCard({
       await motionTrackingService.ensureLocationUpdatesRunning();
       await syncTrackingStateFromStorage({ silent: true });
       await startPedometerTracking(startedSession?.stepCount || 0, startedSession?.startedAt || Date.now());
+      await startRealtimeStepTracking();
+      startStepReconcile(startedAt);
       startPermissionMonitor();
       startTrackingSync();
 
@@ -548,12 +665,19 @@ export default function TaskCard({
     const trackedStepCount =
       Number.isInteger(trackingSnapshot?.stepCount) && trackingSnapshot.stepCount >= 0
         ? trackingSnapshot.stepCount
-        : stepCount;
+        : pedometerStepCount;
+    const latestLiveSteps = Math.max(liveStepRef.current, liveStepCount);
+    const latestPedometerSteps = Math.max(pedometerStepRef.current, trackedStepCount);
+    const uiStepCount = Math.max(latestLiveSteps, latestPedometerSteps);
+    const uiDistanceMeters = calculateDistanceFromStepsMeters(uiStepCount);
 
     routePointsRef.current = routePoints;
     mockDetectedRef.current = trackingSnapshot?.isMocked === true || mockDetectedRef.current;
     setCollectedPoints(routePoints.length);
-    setStepCount(trackedStepCount);
+    pedometerStepRef.current = latestPedometerSteps;
+    liveStepRef.current = uiStepCount;
+    setPedometerStepCount(latestPedometerSteps);
+    setLiveStepCount(uiStepCount);
 
     if (routePoints.length < MIN_ROUTE_POINTS) {
       Alert.alert('Not enough data', 'Move a bit more before stopping so we can validate the trip.');
@@ -579,7 +703,8 @@ export default function TaskCard({
         taskId,
         taskType: 'motion',
         routeTimeline,
-        stepCount: trackedStepCount,
+        stepCount: uiStepCount,
+        distanceMeters: uiDistanceMeters,
         isMocked: trackingSnapshot?.isMocked === true || mockDetectedRef.current,
       });
 
@@ -638,6 +763,8 @@ export default function TaskCard({
         syncedSession.stepCount || 0,
         syncedSession.startedAt || Date.now()
       );
+      await startRealtimeStepTracking();
+      startStepReconcile(syncedSession.startedAt || Date.now());
       startPermissionMonitor();
       startTrackingSync();
     };
@@ -694,12 +821,12 @@ export default function TaskCard({
       return;
     }
 
-    setDistanceKm(calculateDistanceFromStepsKm(stepCount));
-  }, [isMotionTask, stepCount]);
+    setDistanceKm(calculateDistanceFromStepsKm(liveStepCount));
+  }, [isMotionTask, liveStepCount]);
 
   const motionMetrics = [
     { key: 'gps', label: 'GPS points', value: String(collectedPoints) },
-    { key: 'steps', label: 'Steps', value: String(stepCount) },
+    { key: 'steps', label: 'Steps', value: String(liveStepCount) },
     { key: 'time', label: 'Time', value: formatDuration(elapsedSeconds) },
     { key: 'distance', label: 'Distance', value: formatDistanceLabel(distanceKm) },
   ];

@@ -50,11 +50,21 @@ ACTIVITY_CONFIGS: Dict[str, Dict[str, Any]] = {
 }
 VALIDATION_RESULT_VERSION = "v2"
 
+STEPS_PER_METER = 1.5
+
 REJECTION_CODE_DISTANCE_TOO_SHORT = "distance_too_short"
 REJECTION_CODE_NO_STEPS_DETECTED = "no_steps_detected"
 REJECTION_CODE_STEPS_PER_KM_TOO_LOW = "steps_per_km_too_low"
 REJECTION_CODE_SPEED_TOO_HIGH = "speed_too_high"
 REJECTION_CODE_MOCKED_GPS = "mocked_gps_detected"
+
+
+def _calculate_distance_from_steps_km(step_count: int) -> float:
+	"""Match mobile UI distance: 1 meter = 1.5 steps, floored to meters."""
+	if step_count <= 0:
+		return 0.0
+	meters = int(step_count / STEPS_PER_METER)
+	return meters / 1000
 
 
 def _json_response(payload: Dict[str, Any], status_code: int = 200) -> https_fn.Response:
@@ -297,6 +307,18 @@ def _parse_validation_job_payload(job_data: Dict[str, Any]) -> Dict[str, Any]:
 	if not isinstance(step_count, int) or isinstance(step_count, bool) or step_count < 0:
 		raise ValueError("Invalid stepCount: must be a non-negative integer.")
 
+	distance_meters = job_data.get("distanceMeters")
+	if distance_meters is None:
+		distance_meters_value = None
+	elif (
+		not isinstance(distance_meters, (int, float))
+		or isinstance(distance_meters, bool)
+		or distance_meters < 0
+	):
+		raise ValueError("Invalid distanceMeters: must be a non-negative integer.")
+	else:
+		distance_meters_value = int(distance_meters)
+
 	is_mocked = job_data.get("isMocked")
 	if not isinstance(is_mocked, bool):
 		raise ValueError("Invalid isMocked: must be a boolean.")
@@ -311,6 +333,7 @@ def _parse_validation_job_payload(job_data: Dict[str, Any]) -> Dict[str, Any]:
 		"company_id": company_id,
 		"task_id": task_id,
 		"activity_type": activity_type,
+		"distance_meters": distance_meters_value,
 		"start_lat": start_lat,
 		"start_lon": start_lon,
 		"start_ts": start_ts,
@@ -389,7 +412,13 @@ def process_validation_job_document_created(event: firestore_fn.Event[Any]) -> N
 			)
 			return
 
-		total_distance_km = _calculate_route_distance_km(parsed["route_points"])
+		steps_distance_km = _calculate_distance_from_steps_km(parsed["step_count"])
+		ui_distance_km = (
+			parsed["distance_meters"] / 1000
+			if parsed.get("distance_meters") is not None
+			else steps_distance_km
+		)
+		total_distance_km = ui_distance_km
 		duration_hours = calculate_duration_hours(parsed["start_ts"], parsed["stop_ts"])
 		average_speed_kmh = calculate_average_speed_kmh(total_distance_km, duration_hours)
 		steps_per_km = calculate_steps_per_km(parsed["step_count"], total_distance_km)
@@ -528,6 +557,18 @@ def _parse_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
 	if not isinstance(step_count, int) or isinstance(step_count, bool) or step_count < 0:
 		raise ValueError("Invalid stepCount: must be a non-negative integer.")
 
+	distance_meters = payload.get("distanceMeters")
+	if distance_meters is None:
+		distance_meters_value = None
+	elif (
+		not isinstance(distance_meters, (int, float))
+		or isinstance(distance_meters, bool)
+		or distance_meters < 0
+	):
+		raise ValueError("Invalid distanceMeters: must be a non-negative integer.")
+	else:
+		distance_meters_value = int(distance_meters)
+
 	is_mocked = payload.get("isMocked")
 	if not isinstance(is_mocked, bool):
 		raise ValueError("Invalid isMocked: must be a boolean.")
@@ -545,6 +586,7 @@ def _parse_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
 		"stop_lon": stop_lon,
 		"stop_ts": stop_ts,
 		"step_count": step_count,
+		"distance_meters": distance_meters_value,
 		"is_mocked": is_mocked,
 	}
 
@@ -597,12 +639,13 @@ def validate_walking_task(req: https_fn.Request) -> https_fn.Response:
 				}
 			)
 
-		total_distance_km = haversine_distance_km(
-			parsed["start_lat"],
-			parsed["start_lon"],
-			parsed["stop_lat"],
-			parsed["stop_lon"],
+		steps_distance_km = _calculate_distance_from_steps_km(parsed["step_count"])
+		ui_distance_km = (
+			parsed["distance_meters"] / 1000
+			if parsed.get("distance_meters") is not None
+			else steps_distance_km
 		)
+		total_distance_km = ui_distance_km
 		duration_hours = calculate_duration_hours(parsed["start_ts"], parsed["stop_ts"])
 		average_speed_kmh = calculate_average_speed_kmh(total_distance_km, duration_hours)
 		steps_per_km = calculate_steps_per_km(parsed["step_count"], total_distance_km)
