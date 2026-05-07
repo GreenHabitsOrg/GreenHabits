@@ -4,10 +4,6 @@ import { BlurView } from 'expo-blur';
 import styles from './Styles/TaskInfoModalStyles';
 
 export default function TaskInfoModal({ visible, onClose, title, description, category, points, co2, study }) {
-  console.log('Modal opened with study:', study);
-  console.log('Study type:', typeof study);
-  console.log('Study exists?', !!study);
-  
   return (
     <Modal
       visible={visible}

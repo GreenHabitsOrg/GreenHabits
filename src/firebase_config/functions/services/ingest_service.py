@@ -240,6 +240,16 @@ def _parse_and_validate_payload(data: Dict[str, Any]) -> Dict[str, Any]:
 
     route_timeline, gps_start_array, gps_stop_array, payload_shape = _parse_route_payload(data)
     step_count      = _require_non_negative_int(data, "stepCount")
+    distance_meters_raw = data.get("distanceMeters")
+    distance_meters = None
+    if distance_meters_raw is not None:
+        if (
+            not isinstance(distance_meters_raw, (int, float))
+            or isinstance(distance_meters_raw, bool)
+            or distance_meters_raw < 0
+        ):
+            raise ValueError("Invalid distanceMeters: must be a non-negative integer.")
+        distance_meters = int(distance_meters_raw)
     is_mocked       = _require_bool(data, "isMocked")
 
     return {
@@ -253,6 +263,7 @@ def _parse_and_validate_payload(data: Dict[str, Any]) -> Dict[str, Any]:
         "gps_stop_array":  gps_stop_array,
         "payload_shape":   payload_shape,
         "step_count":     step_count,
+        "distance_meters": distance_meters,
         "is_mocked":      is_mocked,
     }
 
@@ -305,8 +316,12 @@ def _create_validation_job(parsed: Dict[str, Any]) -> str:
         "routeTimeline": parsed["route_timeline"],
         "payloadShape": parsed["payload_shape"],
         "stepCount":     parsed["step_count"],
+        "distanceMeters": parsed["distance_meters"],
         "isMocked":      parsed["is_mocked"],
     }
+
+    if parsed.get("distance_meters") is None:
+        doc.pop("distanceMeters", None)
 
     if parsed.get("activity_type") is None:
         doc.pop("activityType", None)
