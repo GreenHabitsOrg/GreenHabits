@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Modal, TouchableOpacity, TouchableWithoutFeedback, Alert } from 'react-native';
+import { View, Text, Modal, TouchableOpacity, TouchableWithoutFeedback, Alert, Image } from 'react-native';
 import styles from './Styles/FriendDetailsModalStyles';
 
 const FriendDetailsModal = ({ visible, friend, onClose, onRemoveFriend }) => {
@@ -38,9 +38,13 @@ const FriendDetailsModal = ({ visible, friend, onClose, onRemoveFriend }) => {
           <TouchableWithoutFeedback>
             <View style={styles.modalContent}>
               <View style={styles.avatarRing}>
-                <View style={styles.avatarPlaceholder}>
-                  <Text style={styles.avatarText}>{friend.username.charAt(0).toUpperCase()}</Text>
-                </View>
+                {friend.photoURL ? (
+                  <Image source={{ uri: friend.photoURL }} style={styles.avatar} />
+                ) : (
+                  <View style={styles.avatarPlaceholder}>
+                    <Text style={styles.avatarText}>{friend.username.charAt(0).toUpperCase()}</Text>
+                  </View>
+                )}
               </View>
 
               <Text style={styles.title}>Friend Profile</Text>

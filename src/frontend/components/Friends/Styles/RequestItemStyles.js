@@ -20,6 +20,7 @@ const styles = StyleSheet.create({
     padding: 2,
     marginRight: 12,
     backgroundColor: '#C5D9D0',
+    overflow: 'hidden',
   },
   avatarPlaceholder: {
     width: 45,
@@ -98,6 +99,12 @@ const styles = StyleSheet.create({
   },
   disabledButton: {
     opacity: 0.5,
+  },
+  avatar: {
+    width: 45,
+    height: 45,
+    borderRadius: 22.5,
+    resizeMode: 'cover',
   },
 });
 

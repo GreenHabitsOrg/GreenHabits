@@ -32,6 +32,7 @@ const styles = StyleSheet.create({
     padding: 3,
     backgroundColor: '#C5D9D0',
     marginBottom: 12,
+    overflow: 'hidden',
   },
   avatarPlaceholder: {
     width: '100%',
@@ -110,6 +111,12 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
+  },
+  avatar: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    resizeMode: 'cover',
   },
 });
 
