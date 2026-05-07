@@ -20,7 +20,7 @@ function getTaskValidationValue(task) {
 
 function shouldDisplayInDailyTasks(task) {
   const normalized = normalizeFieldValue(getTaskValidationValue(task));
-  return normalized === 'gps & motion';
+  return normalized === 'gps & motion' || normalized === 'visual ai (camera)';
 }
 
 export default function TasksList({ onTaskCompleted }) {
@@ -28,11 +28,11 @@ export default function TasksList({ onTaskCompleted }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const motion_tasks = (tasks || [])
+  const display_tasks = (tasks || [])
     .filter((task) => shouldDisplayInDailyTasks(task))
     .map((task) => ({
       ...task,
-      taskType: 'motion',
+      taskType: normalizeFieldValue(getTaskValidationValue(task)) === 'gps & motion' ? 'motion' : 'vision',
     }));
 
   useEffect(() => {
@@ -69,17 +69,17 @@ export default function TasksList({ onTaskCompleted }) {
     );
   }
 
-  if (motion_tasks.length === 0) {
+  if (display_tasks.length === 0) {
     return (
       <View style={[styles.container, styles.centerContent]}>
-        <Text style={styles.emptyText}>No GPS & Motion tasks found.</Text>
+        <Text style={styles.emptyText}>No Tasks found.</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      {motion_tasks.map((task) => (
+      {display_tasks.map((task) => (
         <TaskCard
           key={task.id}
           taskId={task.id}

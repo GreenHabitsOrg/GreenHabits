@@ -69,27 +69,21 @@ function getTodayDateString() {
 
 export async function GetDailyTasks(maxPoints = 300) {
     try {
-        const todayDate = getTodayDateString(); // Ex: "2026-02-12"
-        const storageKey = `dailyTasks_${todayDate}`;
+        console.log("🔄 Fetching tests tasks from Firestore directly for Visual AI (Camera)");
         
-        // PASUL 1: Verificăm dacă avem deja taskuri salvate pentru azi
-        const cachedTasks = await AsyncStorage.getItem(storageKey);
-        
-        if (cachedTasks) {
-            console.log("📦 Loading tasks from cache for:", todayDate);
-            return JSON.parse(cachedTasks);
-        }
-        
-        // PASUL 2: Dacă nu avem în cache, generăm taskuri noi
-        console.log("🔄 Generating new daily tasks for:", todayDate);
-        
-        // 2a. Luăm TOATE taskurile din Firestore
         const snapshot = await getDocs(collection(db, "tasks"));
         const allTasks = [];
         
         snapshot.forEach((doc) => {
             allTasks.push({ id: doc.id, ...doc.data() });
         });
+        
+        // FOR TESTING: Only return tasks with the Visual AI verification
+        const testingTasks = allTasks.filter(task => task.verification === "Visual AI (Camera)");
+        
+        if (testingTasks.length > 0) {
+            return testingTasks;
+        }
         
         if (allTasks.length === 0) {
             return [];
@@ -104,16 +98,9 @@ export async function GetDailyTasks(maxPoints = 300) {
         // 2d. Filtrăm pentru a nu depăși maxPoints
         const finalTasks = checkTotalPoints(selectedTasks, maxPoints);
         
-        // PASUL 3: Salvăm în cache pentru restul zilei
-        await AsyncStorage.setItem(storageKey, JSON.stringify(finalTasks));
-        
-        // PASUL 4: Ștergem cache-ul vechi (taskuri de ieri, alaltăieri, etc.)
-        await cleanOldCache(todayDate);
-        
         return finalTasks;
-        
-    } catch (error) {
 
+    } catch (error) {
         console.error("❌ Error fetching daily tasks:", error);
         return [];
     }
@@ -144,6 +131,13 @@ export async function GetTasks() {
         snapshot.forEach((doc)=>{
             tasks.push({ id: doc.id, ...doc.data() });
         });
+        
+        // FOR TESTING: Only return tasks with the Visual AI verification
+        const testingTasks = tasks.filter(task => task.verification === "Visual AI (Camera)");
+        if (testingTasks.length > 0) {
+            return testingTasks;
+        }
+
         return tasks;
     }catch(error){
         console.error("Error fetching tasks: ", error);

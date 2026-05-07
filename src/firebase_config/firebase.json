@@ -13,5 +13,11 @@
       ],
       "runtime": "python313"
     }
-  ]
+  ],
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  }
 }

@@ -1,0 +1,284 @@
+import { ref as storageRef, uploadBytes } from 'firebase/storage';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { storage, db } from '../../firebase_config/firebase';
+import { FIREBASE_PROJECT_ID, VISUAL_INGEST_FUNCTION_URL } from '@env';
+
+const VISUAL_JOBS_COLLECTION = 'validation_jobs';
+const DEFAULT_VERDICT_TIMEOUT_MS = 90000;
+const TERMINAL_STATUSES = new Set(['validated', 'rejected', 'error']);
+
+function createVisualError(code, userMessage, metadata = {}) {
+  const error = new Error(userMessage);
+  error.name = 'VisualValidationError';
+  error.code = code;
+  error.userMessage = userMessage;
+  Object.assign(error, metadata);
+  return error;
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+export function getVisualIngestUrl() {
+  if (isNonEmptyString(VISUAL_INGEST_FUNCTION_URL)) {
+    return VISUAL_INGEST_FUNCTION_URL.trim();
+  }
+
+  if (!isNonEmptyString(FIREBASE_PROJECT_ID)) {
+    throw createVisualError(
+      'config_error',
+      'Missing Firebase project configuration for visual validation endpoint.'
+    );
+  }
+
+  return `https://us-central1-${FIREBASE_PROJECT_ID}.cloudfunctions.net/ingest_visual_task`;
+}
+
+async function uploadImageToStorage(userId, imageUri) {
+  // The real Firestore jobId only exists after the ingest call returns,
+  // so the Storage path uses a client-generated upload id instead.
+  const uploadId = `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  const path = `visual_validations/${userId}/${uploadId}.jpg`;
+  const ref = storageRef(storage, path);
+
+  // XMLHttpRequest, not fetch — RN's fetch fails on local file:// URIs on Android.
+  const blob = await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.onload = () => resolve(xhr.response);
+    xhr.onerror = () => reject(new TypeError('Network request failed'));
+    xhr.responseType = 'blob';
+    xhr.open('GET', imageUri, true);
+    xhr.send(null);
+  });
+
+  await uploadBytes(ref, blob, { contentType: 'image/jpeg' });
+  return path;
+}
+
+function normalizeVerdict(rawVerdict) {
+  if (!rawVerdict || typeof rawVerdict !== 'object') {
+    return null;
+  }
+
+  const decision = typeof rawVerdict.decision === 'string' ? rawVerdict.decision : null;
+  const confidence = Number(rawVerdict.confidence);
+  const reasoning = typeof rawVerdict.reasoning === 'string' ? rawVerdict.reasoning : null;
+
+  if (!decision || !reasoning || !Number.isFinite(confidence)) {
+    return null;
+  }
+
+  return { decision, confidence, reasoning };
+}
+
+function normalizeJobUpdate(jobId, data) {
+  const status = typeof data?.status === 'string' ? data.status.trim().toLowerCase() : 'pending';
+  return {
+    jobId,
+    status: status || 'pending',
+    verdict: normalizeVerdict(data?.verdict),
+    errorCode: typeof data?.errorCode === 'string' ? data.errorCode : null,
+    errorMessageSafe:
+      typeof data?.errorMessageSafe === 'string' ? data.errorMessageSafe : null,
+    raw: data || {},
+  };
+}
+
+function createTimeoutUpdate(jobId) {
+  return {
+    jobId,
+    status: 'error',
+    verdict: null,
+    errorCode: 'timeout',
+    errorMessageSafe: 'Validation timed out. Please try again.',
+    raw: { timeout: true },
+  };
+}
+
+function createListenerErrorUpdate(jobId, error) {
+  return {
+    jobId,
+    status: 'error',
+    verdict: null,
+    errorCode: 'listener_error',
+    errorMessageSafe: 'Realtime connection failed. Please try again.',
+    raw: { listenerError: error?.message || String(error || 'unknown_error') },
+  };
+}
+
+export const visualValidationService = {
+  /**
+   * Phase 2 async submission: uploads the image to Firebase Storage,
+   * then asks the backend to create a `validation_jobs/` document.
+   *
+   * @returns {Promise<{ jobId: string, imagePath: string }>}
+   */
+  async submitValidation({ userId, taskId, imageUri, taskTypeId, taskDescription }) {
+    if (!isNonEmptyString(userId)) {
+      throw createVisualError('invalid_payload', 'User id is required.');
+    }
+    if (!isNonEmptyString(taskId)) {
+      throw createVisualError('invalid_payload', 'Task id is required.');
+    }
+    if (!isNonEmptyString(imageUri)) {
+      throw createVisualError('invalid_payload', 'Image is required.');
+    }
+    if (!isNonEmptyString(taskTypeId) && !isNonEmptyString(taskDescription)) {
+      throw createVisualError('invalid_payload', 'Task configuration is missing.');
+    }
+
+    let imagePath;
+    try {
+      imagePath = await uploadImageToStorage(userId.trim(), imageUri);
+    } catch (error) {
+      throw createVisualError(
+        'upload_failed',
+        'Image upload failed. Please try again.',
+        { cause: error }
+      );
+    }
+
+    let response;
+    try {
+      response = await fetch(getVisualIngestUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: userId.trim(),
+          taskId: taskId.trim(),
+          taskTypeId: taskTypeId ? taskTypeId.trim() : undefined,
+          imagePath,
+          taskDescription: taskDescription ? taskDescription.trim() : undefined,
+        }),
+      });
+    } catch (error) {
+      throw createVisualError(
+        'network_error',
+        'No network connection. Please try again.',
+        { cause: error }
+      );
+    }
+
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok || !data?.jobId) {
+      const reason =
+        data?.reason ||
+        data?.error ||
+        `Visual validation submission failed (${response.status}).`;
+      throw createVisualError('ingest_failed', reason, {
+        statusCode: response.status,
+        backendReason: reason,
+        raw: data || {},
+      });
+    }
+
+    return { jobId: data.jobId, imagePath };
+  },
+
+  /**
+   * Subscribe to real-time verdict updates on a visual validation job.
+   * Mirrors `motionValidationService.subscribeToValidationJob` so callers
+   * can use the same mental model across walking and visual validation.
+   *
+   * @returns {() => void} cleanup function
+   */
+  subscribeToVerdict(jobId, onUpdate, options = {}) {
+    if (typeof jobId !== 'string' || !jobId.trim()) {
+      throw new Error('A valid jobId is required to subscribe to verdict updates.');
+    }
+    if (typeof onUpdate !== 'function') {
+      throw new Error('onUpdate callback is required.');
+    }
+
+    const timeoutMs =
+      Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+        ? options.timeoutMs
+        : DEFAULT_VERDICT_TIMEOUT_MS;
+
+    let isActive = true;
+    let timeoutId = null;
+    let unsubscribeSnapshot = () => {};
+
+    const cleanup = () => {
+      if (!isActive) return;
+      isActive = false;
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+      unsubscribeSnapshot();
+    };
+
+    const emit = (update) => {
+      if (!isActive) return;
+      try {
+        onUpdate(update);
+      } catch (callbackError) {
+        console.error('Visual verdict callback failed:', callbackError);
+      }
+      if (TERMINAL_STATUSES.has(update.status)) {
+        cleanup();
+      }
+    };
+
+    timeoutId = setTimeout(() => {
+      emit(createTimeoutUpdate(jobId));
+    }, timeoutMs);
+
+    const ref = doc(db, VISUAL_JOBS_COLLECTION, jobId);
+    unsubscribeSnapshot = onSnapshot(
+      ref,
+      (snapshot) => {
+        if (!isActive || !snapshot.exists()) return;
+        emit(normalizeJobUpdate(jobId, snapshot.data()));
+      },
+      (error) => {
+        emit(createListenerErrorUpdate(jobId, error));
+      }
+    );
+
+    return cleanup;
+  },
+
+  /**
+   * Convenience wrapper: submit + await the terminal verdict in one call.
+   * Resolves with the normalized job update once status is terminal.
+   */
+  awaitVerdict(params, options = {}) {
+    return new Promise((resolve, reject) => {
+      let cleanup = null;
+      let settled = false;
+
+      const settle = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        if (cleanup) cleanup();
+        fn(value);
+      };
+
+      this.submitValidation(params)
+        .then(({ jobId, imagePath }) => {
+          cleanup = this.subscribeToVerdict(
+            jobId,
+            (update) => {
+              if (!TERMINAL_STATUSES.has(update.status)) return;
+              if (update.status === 'error') {
+                settle(reject, new Error(update.errorMessageSafe || 'Validation failed.'));
+                return;
+              }
+              settle(resolve, { ...update, imagePath });
+            },
+            options
+          );
+        })
+        .catch((error) => settle(reject, error));
+    });
+  },
+};

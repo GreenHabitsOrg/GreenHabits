@@ -1,0 +1,39 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Visual Validation Jobs (Phase 2) ──────────────────────────────────
+    // Walking validation jobs are created by the `ingest_task` Cloud Function
+    // (server-side, bypasses these rules). Visual validation jobs are created
+    // directly from the client *after* the image upload, so the rules below
+    // enforce the exact Phase 2 document shape and ownership.
+    //
+    // The Firestore trigger `on_visual_validation_job_created` runs with the
+    // Admin SDK and bypasses these rules — denying client-side updates is
+    // therefore safe and does not block the backend.
+    match /validation_jobs/{jobId} {
+
+      allow create: if request.auth != null
+        && request.resource.data.type == "visual"
+        && request.resource.data.status == "pending"
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+            "jobId",
+            "type",
+            "status",
+            "userId",
+            "taskId",
+            "imagePath",
+            "taskDescription",
+            "createdAt"
+           ]);
+
+      allow read: if request.auth != null
+        && resource.data.userId == request.auth.uid;
+
+      // Only the Cloud Function trigger (Admin SDK) may update or delete.
+      allow update, delete: if false;
+    }
+  }
+}

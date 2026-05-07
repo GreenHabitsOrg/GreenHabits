@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, View, Text, Pressable, ActivityIndicator, Alert, Modal } from 'react-native';
 import * as Location from 'expo-location';
+import * as ImagePicker from 'expo-image-picker';
 import { Pedometer } from 'expo-sensors';
 import TaskInfoModal from './TaskInfoModal';
 import { auth } from '../../../firebase_config/firebase';
@@ -9,6 +10,7 @@ import { userService } from '../../../api/User/userService';
 import { motionValidationService } from '../../../api/Tasks/motionValidationService';
 import { motionTrackingService } from '../../../api/Tasks/motionTrackingService';
 import { getPolishedMessage } from '../../../api/Tasks/motionValidationMessages';
+import { visualValidationService } from '../../../api/VisualValidation/visualValidationService';
 import {
   calculateDistanceFromStepsKm,
   formatDistanceLabel,
@@ -60,6 +62,7 @@ export default function TaskCard({
 
   const normalizedTaskType = typeof taskType === 'string' ? taskType.trim().toLowerCase() : '';
   const isMotionTask = normalizedTaskType === 'motion';
+  const isVisionTask = normalizedTaskType === 'vision';
 
   useEffect(() => {
     return () => {
@@ -461,6 +464,134 @@ export default function TaskCard({
     }
   };
 
+  const formatConfidencePercent = (confidence) => {
+    if (typeof confidence !== 'number' || !Number.isFinite(confidence)) {
+      return null;
+    }
+    return `${Math.round(Math.max(0, Math.min(1, confidence)) * 100)}%`;
+  };
+
+  const validateVisionTask = async () => {
+    const user = auth.currentUser;
+    if (!user) {
+      Alert.alert('Error', 'You must be logged in to validate tasks');
+      return;
+    }
+
+    const cameraPermission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!isPermissionGranted(cameraPermission)) {
+      Alert.alert('Permission Required', 'Camera permission is required to validate this task.');
+      return;
+    }
+
+    let captureResult;
+    try {
+      captureResult = await ImagePicker.launchCameraAsync({
+        base64: true,
+        quality: 0.7,
+        allowsEditing: false,
+        exif: false,
+      });
+    } catch (error) {
+      console.error('Error launching camera for vision task:', error);
+      Alert.alert('Error', 'Could not open the camera. Please try again.');
+      return;
+    }
+
+    if (captureResult?.canceled) {
+      return;
+    }
+
+    const asset = captureResult?.assets?.[0];
+    if (!asset?.base64) {
+      Alert.alert('Error', 'Could not read the captured photo. Please try again.');
+      return;
+    }
+
+    const mediaType = asset.mimeType || 'image/jpeg';
+
+    setValidating(true);
+    setValidationStatus('validating');
+    setValidationMessage('Analyzing your photo...');
+    setValidationError('');
+
+    try {
+      const submission = await visualValidationService.submitValidation({
+        userId: user.uid,
+        taskId,
+        imageUri: asset.uri,
+        taskTypeId: taskId, // Assuming taskId aligns with the visual task ID naming
+        taskDescription: description || title || '',
+      });
+
+      startVisualValidationListener(submission.jobId);
+    } catch (error) {
+      console.error('Error in vision validation flow:', error);
+      setValidationStatus('error');
+      showValidationFailure(
+        error?.userMessage || error?.message || 'Failed to submit photo. Please try again.'
+      );
+      setValidating(false);
+    }
+  };
+
+  const startVisualValidationListener = (jobId) => {
+    cleanupValidationListener();
+    activeJobIdRef.current = jobId;
+
+    validationUnsubscribeRef.current = visualValidationService.subscribeToVerdict(
+      jobId,
+      async (update) => {
+        const { status, verdict, errorCode, errorMessageSafe } = update;
+
+        if (status === 'pending' || status === 'validating') {
+          setValidationStatus('validating');
+          setValidationMessage(getStatusMessage('validating'));
+          return;
+        }
+
+        cleanupValidationListener();
+        setValidating(false);
+
+        if (status === 'validated' && verdict?.decision === 'approved') {
+          setValidationStatus('validated');
+          setValidationMessage('');
+          
+          try {
+            await statsService.logTaskCompletion(auth.currentUser.uid, taskId);
+            if (onTaskCompleted) {
+              onTaskCompleted();
+            }
+          } catch (error) {
+            console.error('Error logging vision task completion:', error);
+          }
+
+          const confidencePercent = formatConfidencePercent(verdict.confidence);
+          openSuccessModal({
+            isMotion: false,
+            earnedPoints: points || 0,
+            savedCo2Kg: co2 || 0,
+            distanceKm: null,
+            verdictReasoning: verdict.reasoning,
+            verdictConfidence: confidencePercent,
+          });
+          return;
+        }
+
+        if (status === 'rejected') {
+          setValidationStatus('rejected');
+          const confidencePercent = formatConfidencePercent(verdict?.confidence);
+          const reasoningSuffix = confidencePercent ? `\n\n(${confidencePercent} încredere)` : '';
+          showValidationFailure(`${verdict?.reasoning || 'Validation rejected.'}${reasoningSuffix}`);
+          return;
+        }
+
+        setValidationStatus('error');
+        showValidationFailure(errorMessageSafe || 'An error occurred during validation.');
+      }
+    );
+  };
+
   const startValidationListener = (jobId) => {
     cleanupValidationListener();
     activeJobIdRef.current = jobId;
@@ -709,6 +840,11 @@ export default function TaskCard({
       return;
     }
 
+    if (isVisionTask) {
+      await validateVisionTask();
+      return;
+    }
+
     if (!isMotionTask) {
       await completeNonMotionTask();
       return;
@@ -799,6 +935,39 @@ export default function TaskCard({
                 {isMotionTask ? (isTracking ? 'Stop & Validate' : 'Start') : 'Complete'}
               </Text>
             )}
+          </View>
+
+          <View style={styles.actionButtons}>
+            <Pressable 
+              style={styles.infoButton}
+              onPress={() => setShowInfo(true)}
+              hitSlop={10}
+            >
+              <Text style={styles.infoIcon}>ℹ</Text>
+            </Pressable>
+            
+            <Pressable 
+              style={[
+                styles.validateButton,
+                isTracking && styles.stopButton,
+                validating && styles.validatingButton,
+              ]}
+              onPress={handleActionPress}
+              disabled={validating}
+            >
+              {validating ? (
+                <ActivityIndicator size="small" color="#F5EFE6" />
+              ) : (
+                <Text style={styles.validateText}>
+                  {isMotionTask
+                    ? (isTracking ? 'Stop & Validate' : 'Start Walk')
+                    : isVisionTask
+                      ? 'Take Photo'
+                      : 'Complete'}
+                </Text>
+              )}
+            </Pressable>
+          </View>
           </Pressable>
         </View>
       </View>
@@ -820,6 +989,12 @@ export default function TaskCard({
             )}
             {typeof successResult?.distanceKm === 'number' && (
               <Text style={styles.successSecondaryValue}>Distance: {formatDistanceLabel(successResult.distanceKm)}</Text>
+            )}
+            {!!successResult?.verdictReasoning && (
+              <Text style={styles.successSecondaryValue}>{successResult.verdictReasoning}</Text>
+            )}
+            {!!successResult?.verdictConfidence && (
+              <Text style={styles.successSecondaryValue}>{successResult.verdictConfidence} încredere</Text>
             )}
             <Pressable style={styles.successActionButton} onPress={() => setShowSuccessModal(false)}>
               <Text style={styles.successActionText}>Awesome</Text>
