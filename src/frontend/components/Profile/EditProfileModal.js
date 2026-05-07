@@ -14,7 +14,8 @@ import {
 } from "react-native";
 import { userService } from "../../../api/User/userService";
 import * as ImagePicker from "expo-image-picker";
-import { auth } from "../../../firebase_config/firebase";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { auth, storage } from "../../../firebase_config/firebase";
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
 import styles from "./Styles/EditProfileModalStyles";
 
@@ -84,10 +85,26 @@ const EditProfileModal = ({ visible, onClose, profile, onProfileUpdated }) => {
     setLoading(true);
 
     try {
-      // Update profile info
+      let resolvedPhotoURL = photoURL?.trim?.() || photoURL || null;
+      const isLocalUri =
+        resolvedPhotoURL &&
+        (resolvedPhotoURL.startsWith("file://") ||
+          resolvedPhotoURL.startsWith("content://"));
+
+      if (isLocalUri) {
+        const response = await fetch(resolvedPhotoURL);
+        const blob = await response.blob();
+        const storageRef = ref(
+          storage,
+          `profilePhotos/${profile.uid}/${Date.now()}.jpg`
+        );
+        await uploadBytes(storageRef, blob);
+        resolvedPhotoURL = await getDownloadURL(storageRef);
+      }
+
       const updates = {
         displayName: displayName.trim(),
-        photoURL: photoURL?.trim?.() || photoURL || null,
+        photoURL: resolvedPhotoURL,
         bio: bio.trim() || null,
       };
 

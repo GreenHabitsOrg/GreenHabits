@@ -66,6 +66,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginLeft: 8,
   },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    resizeMode: 'cover',
+    marginRight: 12,
+  },
 });
 
 export default styles;

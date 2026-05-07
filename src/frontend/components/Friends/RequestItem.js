@@ -1,13 +1,17 @@
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, Image } from 'react-native';
 import styles from './Styles/RequestItemStyles';
 
 const RequestItem = ({ username, photoURL, type, onAccept, onDecline, onCancel, disabled }) => (
   <View style={styles.requestItem}>
     <View style={styles.avatarRing}>
-      <View style={styles.avatarPlaceholder}>
-        <Text style={styles.avatarText}>{username.charAt(0).toUpperCase()}</Text>
-      </View>
+      {photoURL ? (
+        <Image source={{ uri: photoURL }} style={styles.avatar} />
+      ) : (
+        <View style={styles.avatarPlaceholder}>
+          <Text style={styles.avatarText}>{username.charAt(0).toUpperCase()}</Text>
+        </View>
+      )}
     </View>
     
     <View style={styles.requestInfo}>
