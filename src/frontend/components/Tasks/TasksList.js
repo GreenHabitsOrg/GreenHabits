@@ -83,7 +83,7 @@ export default function TasksList({ onTaskCompleted }) {
 
   return (
     <View style={styles.container}>
-      {display_tasks.map((task) => (
+      {display_tasks.map((task, index) => (
         <TaskCard
           key={task.id}
           taskId={task.id}
@@ -95,6 +95,8 @@ export default function TasksList({ onTaskCompleted }) {
           co2={task.co2}
           emoji={task.emoji}
           study={task.study}
+          showReward={index !== 4}
+          showPointsInDetails={!(index === 0 || index === 1 || index === 4)}
           onTaskCompleted={onTaskCompleted}
         />
       ))}

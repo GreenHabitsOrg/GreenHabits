@@ -100,8 +100,43 @@ const styles = StyleSheet.create({
     color: '#255938',
   },
   descriptionContainer: {
-    maxHeight: 300,
+    maxHeight: 320,
     marginBottom: 20,
+  },
+  descriptionContent: {
+    paddingBottom: 12,
+  },
+  detailsCard: {
+    backgroundColor: 'rgba(37, 89, 56, 0.08)',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: 'rgba(37, 89, 56, 0.18)',
+    marginBottom: 16,
+  },
+  detailsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  detailsAccent: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#255938',
+    marginRight: 8,
+  },
+  detailsTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#255938',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  detailsText: {
+    fontSize: 15,
+    color: '#4d6b59',
+    lineHeight: 22,
   },
   sectionTitle: {
     fontSize: 14,

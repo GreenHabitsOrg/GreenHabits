@@ -3,7 +3,17 @@ import { View, Text, Modal, Pressable, ScrollView } from 'react-native';
 import { BlurView } from 'expo-blur';
 import styles from './Styles/TaskInfoModalStyles';
 
-export default function TaskInfoModal({ visible, onClose, title, description, category, points, co2, study }) {
+export default function TaskInfoModal({
+  visible,
+  onClose,
+  title,
+  description,
+  category,
+  points,
+  co2,
+  study,
+  showPointsInDetails = true,
+}) {
   return (
     <Modal
       visible={visible}
@@ -30,10 +40,12 @@ export default function TaskInfoModal({ visible, onClose, title, description, ca
 
               {/* Rewards Section */}
               <View style={styles.rewardsSection}>
-                <View style={styles.rewardItem}>
-                  <Text style={styles.rewardLabel}>Points Reward</Text>
-                  <Text style={styles.rewardValue}>{points} pts</Text>
-                </View>
+                {showPointsInDetails && (
+                  <View style={styles.rewardItem}>
+                    <Text style={styles.rewardLabel}>Points Reward</Text>
+                    <Text style={styles.rewardValue}>{points} pts</Text>
+                  </View>
+                )}
                 {co2 && (
                   <View style={styles.rewardItem}>
                     <Text style={styles.rewardLabel}>CO₂ Impact</Text>
@@ -43,9 +55,18 @@ export default function TaskInfoModal({ visible, onClose, title, description, ca
               </View>
 
               {/* Description */}
-              <ScrollView style={styles.descriptionContainer} showsVerticalScrollIndicator={false}>
-                <Text style={styles.sectionTitle}>Task Details</Text>
-                <Text style={styles.modalText}>{description}</Text>
+              <ScrollView
+                style={styles.descriptionContainer}
+                contentContainerStyle={styles.descriptionContent}
+                showsVerticalScrollIndicator={false}
+              >
+                <View style={styles.detailsCard}>
+                  <View style={styles.detailsHeader}>
+                    <View style={styles.detailsAccent} />
+                    <Text style={styles.detailsTitle}>Task Details</Text>
+                  </View>
+                  <Text style={styles.detailsText}>{description}</Text>
+                </View>
                 
                 <Text style={styles.sectionTitle}>CO₂ Source</Text>
                 <Text style={styles.modalText}>{study || 'No study data available'}</Text>
