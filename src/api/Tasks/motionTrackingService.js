@@ -5,7 +5,8 @@ import * as TaskManager from 'expo-task-manager';
 export const MOTION_BACKGROUND_LOCATION_TASK = 'greenhabits-motion-location-task-v1';
 export const MOTION_TRACKING_SESSION_STORAGE_KEY = 'motion_tracking_session_v1';
 
-const LOCATION_UPDATE_MS = 5000;
+const LOCATION_UPDATE_MS = 10000;
+const LOCATION_SAMPLE_MIN_MS = 10000;
 const LOCATION_UPDATE_METERS = 5;
 
 let sessionMutationChain = Promise.resolve();
@@ -161,11 +162,18 @@ async function appendLocationsToSession(locations) {
 
     const nextRouteTimeline = [...normalizedSession.routeTimeline];
     let isMocked = normalizedSession.isMocked;
+    let lastKeptTimestamp = nextRouteTimeline.length > 0
+      ? Math.max(...nextRouteTimeline.map((point) => Number(point.timestamp) || 0))
+      : null;
 
     for (const location of locations) {
       const point = normalizeLocationPoint(location);
       if (!point) {
         continue;
+      }
+
+      if (location?.mocked === true || location?.coords?.mocked === true) {
+        isMocked = true;
       }
 
       const lastPoint = nextRouteTimeline[nextRouteTimeline.length - 1];
@@ -175,12 +183,12 @@ async function appendLocationsToSession(locations) {
         lastPoint.longitude === point.longitude &&
         lastPoint.timestamp === point.timestamp;
 
-      if (!isDuplicate) {
-        nextRouteTimeline.push(point);
-      }
+      const isTooSoon =
+        lastKeptTimestamp !== null && point.timestamp - lastKeptTimestamp < LOCATION_SAMPLE_MIN_MS;
 
-      if (location?.mocked === true || location?.coords?.mocked === true) {
-        isMocked = true;
+      if (!isDuplicate && !isTooSoon) {
+        nextRouteTimeline.push(point);
+        lastKeptTimestamp = point.timestamp;
       }
     }
 

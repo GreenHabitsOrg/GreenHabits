@@ -1,5 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, View, Text, Pressable, ActivityIndicator, Alert, Modal } from 'react-native';
+import {
+  Animated,
+  AppState,
+  View,
+  Text,
+  Pressable,
+  ActivityIndicator,
+  Alert,
+  Modal,
+  Easing,
+} from 'react-native';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import { Pedometer } from 'expo-sensors';
@@ -26,9 +36,13 @@ const MIN_ROUTE_POINTS = 2;
 const FALLBACK_COMPANY_ID = 'greenhabits';
 const MOTION_LISTENER_TIMEOUT_MS = 120000;
 const STEP_PERSIST_INTERVAL_MS = 2000;
-const STEP_RECONCILE_MS = 20000;
+const STEP_RECONCILE_MS = 5000;
+const PEDOMETER_STALE_MS = 5000;
+const REALTIME_MAX_STEPS_WITHOUT_PEDOMETER = 12;
 const REALTIME_STEP_SAMPLE_RATE_MS = 30;
 const REALTIME_STEP_MIN_INTERVAL_MS = 360;
+const START_LOADER_SPIN_MS = 1200;
+const START_LOADER_PULSE_MS = 1400;
 
 export default function TaskCard({
   category,
@@ -44,6 +58,7 @@ export default function TaskCard({
   const [showInfo, setShowInfo] = useState(false);
   const [isTracking, setIsTracking] = useState(false);
   const [validating, setValidating] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const [validationStatus, setValidationStatus] = useState('idle');
   const [validationMessage, setValidationMessage] = useState('');
   const [validationError, setValidationError] = useState('');
@@ -66,11 +81,16 @@ export default function TaskCard({
   const completionLoggedRef = useRef(false);
   const pedometerBaseRef = useRef(0);
   const pedometerStepRef = useRef(0);
+  const pedometerLastUpdateAtRef = useRef(0);
+  const pedometerLastObservedRef = useRef(null);
   const liveStepRef = useRef(0);
+  const realtimeStepBurstRef = useRef(0);
   const lastPersistAtRef = useRef(0);
   const realtimeStepDetectorRef = useRef(null);
   const routePointsRef = useRef([]);
   const mockDetectedRef = useRef(false);
+  const startSpinAnim = useRef(new Animated.Value(0)).current;
+  const startPulseAnim = useRef(new Animated.Value(0)).current;
 
   const normalizedTaskType = typeof taskType === 'string' ? taskType.trim().toLowerCase() : '';
   const isMotionTask = normalizedTaskType === 'motion';
@@ -88,12 +108,59 @@ export default function TaskCard({
     };
   }, []);
 
+  useEffect(() => {
+    if (!isStarting) {
+      startSpinAnim.stopAnimation();
+      startPulseAnim.stopAnimation();
+      startSpinAnim.setValue(0);
+      startPulseAnim.setValue(0);
+      return undefined;
+    }
+
+    const spinLoop = Animated.loop(
+      Animated.timing(startSpinAnim, {
+        toValue: 1,
+        duration: START_LOADER_SPIN_MS,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(startPulseAnim, {
+          toValue: 1,
+          duration: START_LOADER_PULSE_MS / 2,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(startPulseAnim, {
+          toValue: 0,
+          duration: START_LOADER_PULSE_MS / 2,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    spinLoop.start();
+    pulseLoop.start();
+
+    return () => {
+      spinLoop.stop();
+      pulseLoop.stop();
+    };
+  }, [isStarting, startPulseAnim, startSpinAnim]);
+
   const clearCollectedMotionData = () => {
     routePointsRef.current = [];
     mockDetectedRef.current = false;
     pedometerBaseRef.current = 0;
     pedometerStepRef.current = 0;
+    pedometerLastUpdateAtRef.current = 0;
+    pedometerLastObservedRef.current = null;
     liveStepRef.current = 0;
+    realtimeStepBurstRef.current = 0;
     lastPersistAtRef.current = 0;
     setCollectedPoints(0);
     setPedometerStepCount(0);
@@ -167,6 +234,10 @@ export default function TaskCard({
       return 'Tracking in background...';
     }
 
+    if (status === 'starting') {
+      return 'Preparing sensors...';
+    }
+
     return '';
   };
 
@@ -178,7 +249,12 @@ export default function TaskCard({
     return permissionResult?.granted === true || permissionResult?.status === 'granted';
   };
 
-  const persistPedometerStepCount = (nextSteps, { force = false } = {}) => {
+  const isPedometerFresh = () => {
+    const lastUpdate = pedometerLastUpdateAtRef.current;
+    return Number.isFinite(lastUpdate) && Date.now() - lastUpdate <= PEDOMETER_STALE_MS;
+  };
+
+  const persistEffectiveStepCount = (nextSteps, { force = false } = {}) => {
     const now = Date.now();
     if (!force && now - lastPersistAtRef.current < STEP_PERSIST_INTERVAL_MS) {
       return;
@@ -195,20 +271,33 @@ export default function TaskCard({
     const safeSteps = Number.isFinite(parsedSteps) && parsedSteps >= 0 ? Math.floor(parsedSteps) : 0;
 
     pedometerStepRef.current = safeSteps;
+    pedometerLastUpdateAtRef.current = Date.now();
+    realtimeStepBurstRef.current = 0;
     setPedometerStepCount(safeSteps);
 
-    if (safeSteps > liveStepRef.current) {
-      liveStepRef.current = safeSteps;
-      setLiveStepCount(safeSteps);
+    const nextLiveSteps = Math.max(liveStepRef.current, safeSteps);
+    if (nextLiveSteps !== liveStepRef.current || options.force) {
+      liveStepRef.current = nextLiveSteps;
+      setLiveStepCount(nextLiveSteps);
     }
 
-    persistPedometerStepCount(safeSteps, options);
+    persistEffectiveStepCount(nextLiveSteps, options);
   };
 
   const incrementLiveStepCount = () => {
+    if (isPedometerFresh()) {
+      return;
+    }
+
+    if (realtimeStepBurstRef.current >= REALTIME_MAX_STEPS_WITHOUT_PEDOMETER) {
+      return;
+    }
+
     const nextSteps = liveStepRef.current + 1;
     liveStepRef.current = nextSteps;
+    realtimeStepBurstRef.current += 1;
     setLiveStepCount(nextSteps);
+    persistEffectiveStepCount(nextSteps);
   };
 
   const startPermissionMonitor = () => {
@@ -221,7 +310,7 @@ export default function TaskCard({
     }, PERMISSION_RECHECK_MS);
   };
 
-  const syncTrackingStateFromStorage = async ({ silent = false } = {}) => {
+  const syncTrackingStateFromStorage = async ({ silent = false, updateTimer = true } = {}) => {
     const activeSession = await motionTrackingService.getActiveSession();
 
     if (!activeSession) {
@@ -233,7 +322,10 @@ export default function TaskCard({
         }
       }
       pedometerStepRef.current = 0;
+      pedometerLastUpdateAtRef.current = 0;
+      pedometerLastObservedRef.current = null;
       liveStepRef.current = 0;
+      realtimeStepBurstRef.current = 0;
       setCollectedPoints(0);
       setPedometerStepCount(0);
       setLiveStepCount(0);
@@ -250,7 +342,10 @@ export default function TaskCard({
         setValidationMessage('');
       }
       pedometerStepRef.current = 0;
+      pedometerLastUpdateAtRef.current = 0;
+      pedometerLastObservedRef.current = null;
       liveStepRef.current = 0;
+      realtimeStepBurstRef.current = 0;
       setCollectedPoints(0);
       setPedometerStepCount(0);
       setLiveStepCount(0);
@@ -274,8 +369,10 @@ export default function TaskCard({
     liveStepRef.current = Math.max(liveStepRef.current, nextStepCount);
     setPedometerStepCount(nextStepCount);
     setLiveStepCount(liveStepRef.current);
-    setTrackingStartedAt(startedAt);
-    setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    if (updateTimer) {
+      setTrackingStartedAt(startedAt);
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    }
     setIsTracking(true);
     setValidationStatus('tracking');
     setValidationMessage(getStatusMessage('tracking'));
@@ -289,7 +386,7 @@ export default function TaskCard({
     }
 
     trackingSyncIntervalRef.current = setInterval(() => {
-      syncTrackingStateFromStorage({ silent: true }).catch((error) => {
+      syncTrackingStateFromStorage({ silent: true, updateTimer: false }).catch((error) => {
         console.error('Failed to sync tracking session from storage:', error);
       });
     }, TRACKING_SYNC_MS);
@@ -351,6 +448,7 @@ export default function TaskCard({
       pedometerSubscriptionRef.current = null;
     }
 
+    pedometerLastObservedRef.current = null;
     const recoveredSteps = await recoverStepCountFromHistory(startedAt, initialSteps);
     pedometerBaseRef.current = recoveredSteps;
     syncPedometerStepCount(recoveredSteps, { force: true });
@@ -361,10 +459,35 @@ export default function TaskCard({
 
     pedometerSubscriptionRef.current = Pedometer.watchStepCount((result) => {
       const observedSteps = Number.isInteger(result?.steps) && result.steps >= 0 ? result.steps : 0;
+      const lastObserved = pedometerLastObservedRef.current;
+      if (typeof lastObserved === 'number' && observedSteps < lastObserved) {
+        pedometerBaseRef.current = pedometerStepRef.current;
+      }
+
+      pedometerLastObservedRef.current = observedSteps;
       const nextTotalSteps = Math.max(pedometerStepRef.current, pedometerBaseRef.current + observedSteps);
 
       syncPedometerStepCount(nextTotalSteps);
     });
+  };
+
+  const reconcilePedometerStepCount = async (startedAt) => {
+    if (!Number.isFinite(Number(startedAt))) {
+      return;
+    }
+
+    if (typeof Pedometer.getStepCountAsync !== 'function') {
+      return;
+    }
+
+    try {
+      const result = await Pedometer.getStepCountAsync(new Date(Number(startedAt)), new Date());
+      if (Number.isInteger(result?.steps) && result.steps > pedometerStepRef.current) {
+        syncPedometerStepCount(result.steps);
+      }
+    } catch {
+      // Some platforms do not support historical pedometer totals.
+    }
   };
 
   const startStepReconcile = (startedAt) => {
@@ -373,18 +496,7 @@ export default function TaskCard({
     }
 
     stepReconcileIntervalRef.current = setInterval(async () => {
-      if (!Number.isFinite(Number(startedAt))) {
-        return;
-      }
-
-      try {
-        const result = await Pedometer.getStepCountAsync(new Date(Number(startedAt)), new Date());
-        if (Number.isInteger(result?.steps) && result.steps > pedometerStepRef.current) {
-          syncPedometerStepCount(result.steps);
-        }
-      } catch {
-        // Some platforms do not support historical pedometer totals.
-      }
+      await reconcilePedometerStepCount(startedAt);
     }, STEP_RECONCILE_MS);
   };
 
@@ -496,19 +608,23 @@ export default function TaskCard({
         return;
       }
 
+      setIsStarting(true);
       routePointsRef.current = [];
       mockDetectedRef.current = false;
       pedometerStepRef.current = 0;
+      pedometerLastUpdateAtRef.current = 0;
+      pedometerLastObservedRef.current = null;
       liveStepRef.current = 0;
+      realtimeStepBurstRef.current = 0;
       setCollectedPoints(0);
       setPedometerStepCount(0);
       setLiveStepCount(0);
       setDistanceKm(0);
-      setTrackingStartedAt(Date.now());
+      setTrackingStartedAt(null);
       setElapsedSeconds(0);
       setValidationError('');
-      setValidationMessage('');
-      setValidationStatus('tracking');
+      setValidationStatus('starting');
+      setValidationMessage(getStatusMessage('starting'));
 
       const startedSession = await motionTrackingService.startTrackingSession({
         taskId,
@@ -516,22 +632,25 @@ export default function TaskCard({
       });
 
       const startedAt = Number.isFinite(startedSession?.startedAt) ? startedSession.startedAt : Date.now();
-      setTrackingStartedAt(startedAt);
-      setElapsedSeconds(0);
 
       await motionTrackingService.ensureLocationUpdatesRunning();
-      await syncTrackingStateFromStorage({ silent: true });
-      await startPedometerTracking(startedSession?.stepCount || 0, startedSession?.startedAt || Date.now());
+      await syncTrackingStateFromStorage({ silent: true, updateTimer: false });
+      await startPedometerTracking(startedSession?.stepCount || 0, startedAt);
       await startRealtimeStepTracking();
       startStepReconcile(startedAt);
       startPermissionMonitor();
       startTrackingSync();
 
+      setTrackingStartedAt(Date.now());
+      setElapsedSeconds(0);
       setIsTracking(true);
+      setValidationStatus('tracking');
       setValidationMessage(getStatusMessage('tracking'));
     } catch (error) {
       console.error('Error starting motion tracking:', error);
       cleanupTracking();
+      setValidationStatus('idle');
+      setValidationMessage('');
 
       if (error?.code === 'active_session_exists') {
         Alert.alert(
@@ -542,6 +661,8 @@ export default function TaskCard({
       }
 
       Alert.alert('Error', 'Unable to start background motion tracking. Please try again.');
+    } finally {
+      setIsStarting(false);
     }
   };
 
@@ -799,7 +920,10 @@ export default function TaskCard({
         : pedometerStepCount;
     const latestLiveSteps = Math.max(liveStepRef.current, liveStepCount);
     const latestPedometerSteps = Math.max(pedometerStepRef.current, trackedStepCount);
-    const uiStepCount = Math.max(latestLiveSteps, latestPedometerSteps);
+    const pedometerFresh = isPedometerFresh();
+    const uiStepCount = pedometerFresh
+      ? latestPedometerSteps
+      : Math.max(latestLiveSteps, latestPedometerSteps);
     const uiDistanceMeters = calculateDistanceFromStepsMeters(uiStepCount);
 
     routePointsRef.current = routePoints;
@@ -917,9 +1041,16 @@ export default function TaskCard({
         console.error('Failed mid-session permission check on app resume:', error);
       });
 
-      syncTrackingStateFromStorage({ silent: true }).catch((error) => {
-        console.error('Failed to sync tracking state on app resume:', error);
-      });
+      syncTrackingStateFromStorage({ silent: true, updateTimer: false })
+        .then((session) => {
+          if (session?.startedAt) {
+            return reconcilePedometerStepCount(session.startedAt);
+          }
+          return null;
+        })
+        .catch((error) => {
+          console.error('Failed to sync tracking state on app resume:', error);
+        });
     });
 
     return () => {
@@ -962,8 +1093,21 @@ export default function TaskCard({
     { key: 'distance', label: 'Distance', value: formatDistanceLabel(distanceKm) },
   ];
 
+  const startSpin = startSpinAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+  const startPulseScale = startPulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.9, 1.15],
+  });
+  const startPulseOpacity = startPulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.35, 0.75],
+  });
+
   const handleActionPress = async () => {
-    if (validating) {
+    if (validating || isStarting) {
       return;
     }
 
@@ -1058,10 +1202,10 @@ export default function TaskCard({
             style={[
               styles.primaryButton,
               isTracking && styles.stopButton,
-              validating && styles.primaryButtonDisabled,
+              (validating || isStarting) && styles.primaryButtonDisabled,
             ]}
             onPress={handleActionPress}
-            disabled={validating}
+            disabled={validating || isStarting}
           >
             {validating ? (
               <ActivityIndicator size="small" color="#F7F6F2" />
@@ -1077,6 +1221,40 @@ export default function TaskCard({
           </Pressable>
         </View>
       </View>
+
+      <Modal
+        visible={isStarting}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {}}
+      >
+        <View style={styles.loadingOverlay}>
+          <View style={styles.loadingCard}>
+            <View style={styles.loadingHeader}>
+              <Animated.View
+                style={[
+                  styles.loadingPulse,
+                  {
+                    opacity: startPulseOpacity,
+                    transform: [{ scale: startPulseScale }],
+                  },
+                ]}
+              />
+              <Animated.View
+                style={[
+                  styles.loadingRing,
+                  {
+                    transform: [{ rotate: startSpin }],
+                  },
+                ]}
+              />
+              <View style={styles.loadingDot} />
+            </View>
+            <Text style={styles.loadingTitle}>Preparing your walk</Text>
+            <Text style={styles.loadingSubtitle}>Calibrating sensors and syncing GPS...</Text>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={showSuccessModal}
