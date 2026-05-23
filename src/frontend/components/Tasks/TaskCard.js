@@ -54,6 +54,8 @@ export default function TaskCard({
   study,
   taskType,
   onTaskCompleted,
+  showReward = true,
+  showPointsInDetails = true,
 }) {
   const [showInfo, setShowInfo] = useState(false);
   const [isTracking, setIsTracking] = useState(false);
@@ -1146,7 +1148,7 @@ export default function TaskCard({
                 <Text style={styles.rewardPillValue}>{points} pts</Text>
               </View>
           */}
-          {!isMotionTask && (
+          {!isMotionTask && showReward && (
             <View style={styles.rewardPill}>
               <Text style={styles.rewardPillLabel}>Reward</Text>
               <Text style={styles.rewardPillValue}>{points} pts</Text>
@@ -1162,7 +1164,7 @@ export default function TaskCard({
           <View style={styles.metaRow}>
             <View style={styles.metaPill}>
               <View style={styles.metaDot} />
-              <Text style={styles.metaText}>{co2} kg CO2 saved</Text>
+              <Text style={styles.metaText}>{co2}</Text>
             </View>
           </View>
         )}
@@ -1296,6 +1298,7 @@ export default function TaskCard({
         points={points}
         co2={co2}
         study={study}
+        showPointsInDetails={showPointsInDetails}
       />
     </>
   );
