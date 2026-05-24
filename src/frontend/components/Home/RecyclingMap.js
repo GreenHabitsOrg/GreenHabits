@@ -1,37 +1,66 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import * as Location from 'expo-location';
+import { LinearGradient } from 'expo-linear-gradient';
 import { WebView } from 'react-native-webview';
 import { fetchRecyclingPoints } from '../../../api/Recycling/recyclingPointsService';
 import styles from './Styles/RecyclingMapStyles';
 import { SAMPLE_LOCATIONS } from './locations';
 
 const DEFAULT_CENTER = { lat: 48.8566, lng: 2.3522 };
-const DEFAULT_ZOOM = 7;
-const USER_ZOOM = 7;
-const MIN_ZOOM = 7;
+const DEFAULT_ZOOM = 13;
+const USER_ZOOM = 13;
+const MIN_ZOOM = 13;
+
 const MATERIAL_FILTERS = [
-  { id: 'glass', label: 'Glass' },
-  { id: 'plastic', label: 'Plastic' },
-  { id: 'metal', label: 'Metal' },
-  { id: 'paper', label: 'Paper' },
-  { id: 'clothes', label: 'Clothes' },
-  { id: 'electronics', label: 'Electronics' },
+  { id: 'glass',       label: 'Glass',       emoji: '🍶' },
+  { id: 'plastic',     label: 'Plastic',     emoji: '♻️' },
+  { id: 'metal',       label: 'Metal',       emoji: '🔩' },
+  { id: 'paper',       label: 'Paper',       emoji: '📄' },
+  { id: 'clothes',     label: 'Clothes',     emoji: '👕' },
+  { id: 'electronics', label: 'Electronics', emoji: '💻' },
 ];
-const MATERIAL_COLORS = {
-  glass: '#2e7d32',
-  metal: '#6b7280',
-  plastic: '#facc15',
-  paper: '#2563eb',
-  clothes: '#7c3aed',
-  electronics: '#ea580c',
-  default: '#255938'
+
+// Chip background colours (vivid but harmonious)
+const MATERIAL_CHIP_COLORS = {
+  glass:       '#22863a',
+  metal:       '#57606a',
+  plastic:     '#b45309',
+  paper:       '#1d4ed8',
+  clothes:     '#6d28d9',
+  electronics: '#c2410c',
+  default:     '#1E7A4A',
 };
-const MATERIAL_LABELS = MATERIAL_FILTERS.reduce((acc, filter) => {
-  acc[filter.id] = filter.label;
+
+// Marker pin colours for the map
+const MATERIAL_COLORS = {
+  glass:       '#2e7d32',
+  metal:       '#6b7280',
+  plastic:     '#d97706',
+  paper:       '#2563eb',
+  clothes:     '#7c3aed',
+  electronics: '#ea580c',
+  default:     '#1E7A4A',
+};
+
+const MATERIAL_LABELS = MATERIAL_FILTERS.reduce((acc, f) => {
+  acc[f.id] = f.label;
   return acc;
 }, {});
-const MATERIAL_PRIORITY = MATERIAL_FILTERS.map((filter) => filter.id);
+
+const MATERIAL_PRIORITY = MATERIAL_FILTERS.map((f) => f.id);
+
+// Chips whose label is dark-on-light need a dark text override
+const DARK_TEXT_CHIPS = new Set();
+
 const RecyclingMap = () => {
   const [isMapExpanded, setIsMapExpanded] = useState(false);
   const [center, setCenter] = useState(DEFAULT_CENTER);
@@ -49,6 +78,7 @@ const RecyclingMap = () => {
   const fullWebViewRef = useRef(null);
   const locationWatchRef = useRef(null);
 
+  // ── Leaflet map HTML ───────────────────────────────────────────────────────
   const leafletHTML = useMemo(() => `
     <!DOCTYPE html>
     <html>
@@ -57,42 +87,92 @@ const RecyclingMap = () => {
       <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
       <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
       <style>
-        body { margin: 0; padding: 0; }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif; }
         #map { height: 100vh; width: 100vw; }
+
+        /* ── Custom pins ── */
         .custom-pin { background: transparent; border: none; }
-        .pin-svg {
-          width: 32px;
-          height: 40px;
-          display: block;
-          filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.28));
+        .pin-svg { width: 34px; height: 42px; display: block; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.32)); }
+
+        /* ── Leaflet popup reset ── */
+        .leaflet-popup-content-wrapper {
+          border-radius: 16px !important;
+          padding: 0 !important;
+          overflow: hidden;
+          box-shadow: 0 8px 32px rgba(0,0,0,0.18) !important;
+          border: none !important;
+          min-width: 220px;
         }
-        .popup {
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-          min-width: 180px;
+        .leaflet-popup-content { margin: 0 !important; width: auto !important; }
+        .leaflet-popup-tip-container { display: none; }
+        .leaflet-popup-close-button {
+          top: 10px !important; right: 10px !important;
+          color: rgba(255,255,255,0.85) !important;
+          font-size: 18px !important;
+          font-weight: 700 !important;
+          z-index: 10;
+        }
+
+        /* ── Popup card ── */
+        .popup { font-size: 13px; }
+        .popup-header {
+          padding: 14px 16px 12px;
+          background: linear-gradient(135deg, #1E7A4A 0%, #155c37 100%);
         }
         .popup-title {
-          font-weight: 700;
-          margin-bottom: 6px;
-          color: #1f2937;
+          font-weight: 800;
+          font-size: 14px;
+          color: #ffffff;
+          margin: 0 24px 0 0;
+          line-height: 1.3;
         }
-        .popup-line {
-          font-size: 12px;
-          margin-bottom: 4px;
+        .popup-body { padding: 12px 16px 14px; background: #ffffff; }
+        .popup-row {
+          display: flex;
+          align-items: flex-start;
+          gap: 8px;
+          margin-bottom: 8px;
           color: #374151;
+          font-size: 12px;
+          line-height: 1.45;
         }
-        .popup-label {
-          font-weight: 600;
-          color: #111827;
+        .popup-row:last-child { margin-bottom: 0; }
+        .popup-row-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+        .popup-label { font-weight: 600; color: #111827; }
+        .material-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+        .material-chip {
+          font-size: 10px;
+          font-weight: 700;
+          padding: 2px 8px;
+          border-radius: 10px;
+          color: #fff;
+          letter-spacing: 0.3px;
         }
-        .popup-action {
-          margin-top: 8px;
-        }
+        .popup-footer { padding: 0 16px 14px; background: #ffffff; }
+        .popup-divider { height: 1px; background: #f3f4f6; margin-bottom: 12px; }
         .popup-link {
-          display: inline-block;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
           font-size: 12px;
           font-weight: 700;
-          color: #2563eb;
+          color: #ffffff;
           text-decoration: none;
+          background: linear-gradient(135deg, #1E7A4A 0%, #155c37 100%);
+          padding: 9px 16px;
+          border-radius: 10px;
+          letter-spacing: 0.2px;
+        }
+
+        /* ── User location pulse ── */
+        .user-pulse {
+          width: 18px; height: 18px;
+          border-radius: 50%;
+          background: rgba(59,130,246,0.25);
+          border: 2.5px solid #3b82f6;
+          position: relative;
         }
       </style>
     </head>
@@ -100,7 +180,7 @@ const RecyclingMap = () => {
       <div id="map"></div>
       <script>
         var minZoom = ${MIN_ZOOM};
-        var map = L.map('map', { minZoom: minZoom });
+        var map = L.map('map', { minZoom: minZoom, zoomControl: true });
         var markersLayer = L.layerGroup().addTo(map);
         var currentCenter = [${DEFAULT_CENTER.lat}, ${DEFAULT_CENTER.lng}];
         var currentZoom = ${DEFAULT_ZOOM};
@@ -109,14 +189,17 @@ const RecyclingMap = () => {
 
         currentZoom = Math.max(minZoom, currentZoom);
         map.setView(currentCenter, currentZoom);
-        
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap contributors'
+
+        // ── Tile layer (CartoDB Positron – cleaner look) ──────────────────────
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+          subdomains: 'abcd',
+          maxZoom: 19
         }).addTo(map);
 
         var materialColors = ${JSON.stringify(MATERIAL_COLORS)};
         var materialLabels = ${JSON.stringify(MATERIAL_LABELS)};
-        
+
         function escapeHtml(value) {
           return String(value)
             .replace(/&/g, '&amp;')
@@ -143,28 +226,28 @@ const RecyclingMap = () => {
             return materialColors[markerMaterial];
           }
           if (Array.isArray(point.materials) && point.materials.length > 0) {
-            var fallback = point.materials.find(function(material) {
-              return materialColors[material];
-            });
+            var fallback = point.materials.find(function(m) { return materialColors[m]; });
             return fallback ? materialColors[fallback] : materialColors.default;
           }
           return materialColors.default;
         }
 
         function createPinHtml(color) {
-          var safeColor = escapeHtml(color || '#255938');
-          return '<svg class="pin-svg" viewBox="0 0 32 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-            '<path d="M16 1C9.1 1 3.5 6.6 3.5 13.5C3.5 23.6 16 39 16 39C16 39 28.5 23.6 28.5 13.5C28.5 6.6 22.9 1 16 1Z" fill="' + safeColor + '" />' +
-            '<circle cx="16" cy="13.5" r="5.6" fill="#ffffff" opacity="0.95" />' +
+          var c = escapeHtml(color || '#1E7A4A');
+          return '<svg class="pin-svg" viewBox="0 0 34 42" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+            '<path d="M17 1C9.8 1 4 6.8 4 14C4 25 17 41 17 41C17 41 30 25 30 14C30 6.8 24.2 1 17 1Z" fill="' + c + '"/>' +
+            '<circle cx="17" cy="14" r="6" fill="#ffffff" opacity="0.95"/>' +
+            '<circle cx="17" cy="14" r="3.2" fill="' + c + '" opacity="0.7"/>' +
             '</svg>';
         }
 
-        function formatMaterials(materials) {
+        function buildMaterialChips(materials) {
           if (!Array.isArray(materials) || materials.length === 0) return '';
-          var labels = materials.map(function(material) {
-            return materialLabels[material] || material;
-          });
-          return labels.join(', ');
+          return materials.map(function(m) {
+            var color = materialColors[m] || materialColors.default;
+            var label = materialLabels[m] || m;
+            return '<span class="material-chip" style="background:' + color + '">' + escapeHtml(label) + '</span>';
+          }).join('');
         }
 
         function setMarkers(points) {
@@ -176,37 +259,47 @@ const RecyclingMap = () => {
             var lng = Number(point.lng);
             if (Number.isNaN(lat) || Number.isNaN(lng)) return;
             var name = escapeHtml(point.name || 'Recycling point');
-            var materialsText = formatMaterials(point.materials);
             var address = point.address ? escapeHtml(point.address) : '';
             var description = point.description ? escapeHtml(point.description) : '';
             var routeUrl = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
-            var materialsLine = materialsText
-              ? '<div class="popup-line"><span class="popup-label">Accepts:</span> ' + escapeHtml(materialsText) + '</div>'
-              : '';
-            var addressLine = address
-              ? '<div class="popup-line"><span class="popup-label">Address:</span> ' + address + '</div>'
-              : '';
-            var descriptionLine = description
-              ? '<div class="popup-line">' + description + '</div>'
-              : '';
+            var chips = buildMaterialChips(point.materials);
             var color = resolveMarkerColor(point);
+
             var pinIcon = L.divIcon({
               className: 'custom-pin',
               html: createPinHtml(color),
-              iconSize: [32, 40],
-              iconAnchor: [16, 39],
-              popupAnchor: [0, -34],
+              iconSize: [34, 42],
+              iconAnchor: [17, 41],
+              popupAnchor: [0, -36],
             });
-            var popupHtml = '<div class="popup">' +
-              '<div class="popup-title">' + name + '</div>' +
-              materialsLine +
-              addressLine +
-              descriptionLine +
-              '<div class="popup-action"><a class="popup-link" href="' + routeUrl + '" target="_blank" rel="noreferrer">Open in Google Maps</a></div>' +
+
+            var addressRow = address
+              ? '<div class="popup-row"><span class="popup-row-icon">📍</span><span>' + address + '</span></div>'
+              : '';
+            var descRow = description
+              ? '<div class="popup-row"><span class="popup-row-icon">ℹ️</span><span>' + description + '</span></div>'
+              : '';
+            var chipsRow = chips
+              ? '<div class="popup-row"><span class="popup-row-icon">♻️</span><div class="material-chips">' + chips + '</div></div>'
+              : '';
+
+            var popupHtml =
+              '<div class="popup">' +
+                '<div class="popup-header"><div class="popup-title">' + name + '</div></div>' +
+                '<div class="popup-body">' +
+                  addressRow +
+                  descRow +
+                  chipsRow +
+                '</div>' +
+                '<div class="popup-footer">' +
+                  '<div class="popup-divider"></div>' +
+                  '<a class="popup-link" href="' + routeUrl + '" target="_blank" rel="noreferrer">🗺️ &nbsp;Get Directions</a>' +
+                '</div>' +
               '</div>';
+
             L.marker([lat, lng], { icon: pinIcon })
               .addTo(markersLayer)
-              .bindPopup(popupHtml);
+              .bindPopup(popupHtml, { maxWidth: 280 });
           });
         }
 
@@ -216,11 +309,10 @@ const RecyclingMap = () => {
           points.forEach(function(point) {
             var lat = Number(point.lat);
             var lng = Number(point.lng);
-            if (Number.isNaN(lat) || Number.isNaN(lng)) return;
-            bounds.push([lat, lng]);
+            if (!Number.isNaN(lat) && !Number.isNaN(lng)) bounds.push([lat, lng]);
           });
           if (bounds.length === 0) return;
-          map.fitBounds(bounds, { padding: [24, 24], maxZoom: ${DEFAULT_ZOOM} });
+          map.fitBounds(bounds, { padding: [28, 28], maxZoom: ${DEFAULT_ZOOM} });
           map.setZoom(Math.max(minZoom, map.getZoom()));
         }
 
@@ -231,11 +323,11 @@ const RecyclingMap = () => {
           if (Number.isNaN(lat) || Number.isNaN(lng)) return;
           if (!userMarker) {
             userMarker = L.circleMarker([lat, lng], {
-              radius: 8,
+              radius: 9,
               color: '#ffffff',
-              fillColor: '#ef4444',
+              fillColor: '#3b82f6',
               fillOpacity: 1,
-              weight: 2,
+              weight: 2.5,
             }).addTo(map);
           } else {
             userMarker.setLatLng([lat, lng]);
@@ -245,15 +337,9 @@ const RecyclingMap = () => {
         function handleMessage(event) {
           if (!event || !event.data) return;
           var data;
-          try {
-            data = JSON.parse(event.data);
-          } catch (error) {
-            return;
-          }
+          try { data = JSON.parse(event.data); } catch (e) { return; }
           if (!data) return;
-          if (data.center) {
-            setCenter(data.center, data.zoom);
-          }
+          if (data.moveMap && data.center) setCenter(data.center, data.zoom);
           if (Array.isArray(data.points)) {
             setMarkers(data.points);
             if (data.fitToMarkers && !hasFitBounds) {
@@ -261,9 +347,7 @@ const RecyclingMap = () => {
               fitToMarkers(data.points);
             }
           }
-          if (data.userLocation) {
-            setUserLocation(data.userLocation);
-          }
+          if (data.userLocation) setUserLocation(data.userLocation);
         }
 
         document.addEventListener('message', handleMessage);
@@ -273,6 +357,7 @@ const RecyclingMap = () => {
     </html>
   `, []);
 
+  // ── Derived data ───────────────────────────────────────────────────────────
   const basePoints = useMemo(
     () => (points.length > 0 ? points : SAMPLE_LOCATIONS),
     [points]
@@ -281,9 +366,10 @@ const RecyclingMap = () => {
   const filteredPoints = useMemo(() => {
     if (selectedMaterials.length === 0) return basePoints;
     const selected = new Set(selectedMaterials);
-    return basePoints.filter((point) =>
-      Array.isArray(point.materials) &&
-      point.materials.some((material) => selected.has(material))
+    return basePoints.filter(
+      (point) =>
+        Array.isArray(point.materials) &&
+        point.materials.some((m) => selected.has(m))
     );
   }, [basePoints, selectedMaterials]);
 
@@ -295,31 +381,33 @@ const RecyclingMap = () => {
   const shouldFitBounds = !loading && points.length === 0;
 
   const pointsWithMarkers = useMemo(() => {
-    const preferredOrder = selectedMaterials.length > 0 ? selectedMaterials : MATERIAL_PRIORITY;
+    const preferredOrder =
+      selectedMaterials.length > 0 ? selectedMaterials : MATERIAL_PRIORITY;
     return filteredPoints.map((point) => {
-      const pointMaterials = Array.isArray(point.materials) ? point.materials : [];
-      const markerMaterial = preferredOrder.find((material) =>
-        pointMaterials.includes(material)
-      );
-      return {
-        ...point,
-        markerMaterial: markerMaterial || pointMaterials[0] || null,
-      };
+      const mats = Array.isArray(point.materials) ? point.materials : [];
+      const markerMaterial = preferredOrder.find((m) => mats.includes(m));
+      return { ...point, markerMaterial: markerMaterial || mats[0] || null };
     });
   }, [filteredPoints, selectedMaterials]);
 
-  const mapPayload = useMemo(
-    () =>
-      JSON.stringify({
-        type: 'update',
-        center,
-        zoom: clampedMapZoom,
-        points: pointsWithMarkers,
-        userLocation,
-        fitToMarkers: shouldFitBounds,
-      }),
-    [center, clampedMapZoom, pointsWithMarkers, shouldFitBounds, userLocation]
-  );
+  // Track the last center+zoom we sent so filter changes don't reset the viewport.
+  const prevCenterKeyRef = useRef('');
+
+  const mapPayload = useMemo(() => {
+    const centerKey = `${center.lat},${center.lng},${clampedMapZoom}`;
+    const moveMap = centerKey !== prevCenterKeyRef.current;
+    // Update the ref synchronously – safe inside useMemo for tracking purposes.
+    prevCenterKeyRef.current = centerKey;
+    return JSON.stringify({
+      type: 'update',
+      moveMap,
+      center,
+      zoom: clampedMapZoom,
+      points: pointsWithMarkers,
+      userLocation,
+      fitToMarkers: shouldFitBounds,
+    });
+  }, [center, clampedMapZoom, pointsWithMarkers, shouldFitBounds, userLocation]);
 
   const sendMapData = () => {
     if (previewReady && previewWebViewRef.current) {
@@ -334,6 +422,7 @@ const RecyclingMap = () => {
     sendMapData();
   }, [mapPayload, previewReady, fullReady]);
 
+  // ── Location + data fetch ──────────────────────────────────────────────────
   useEffect(() => {
     let isActive = true;
 
@@ -357,23 +446,20 @@ const RecyclingMap = () => {
           };
           setUserLocation(nextCenter);
           locationWatchRef.current = await Location.watchPositionAsync(
-            {
-              accuracy: Location.Accuracy.Balanced,
-              distanceInterval: 25,
-            },
+            { accuracy: Location.Accuracy.Balanced, distanceInterval: 25 },
             (position) => {
               if (!isActive) return;
-              const nextLocation = {
+              const loc = {
                 lat: position.coords.latitude,
                 lng: position.coords.longitude,
               };
-              setUserLocation(nextLocation);
-              setCenter(nextLocation);
+              setUserLocation(loc);
+              setCenter(loc);
             }
           );
         }
-      } catch (locationError) {
-        // Ignore location errors and fall back to the default center.
+      } catch (_) {
+        // Ignore location errors – fall back to default centre.
       }
 
       if (!isActive) return;
@@ -384,12 +470,11 @@ const RecyclingMap = () => {
           lat: nextCenter.lat,
           lng: nextCenter.lng,
         });
-
         if (!isActive) return;
         setPoints(result.points || []);
         setOfflineNotice(Boolean(result.fromCache && result.isStale));
         setFallbackNotice(Boolean(result.fallbackUsed));
-      } catch (fetchError) {
+      } catch (_) {
         if (!isActive) return;
         setError('Unable to load recycling points right now.');
       } finally {
@@ -408,13 +493,13 @@ const RecyclingMap = () => {
     };
   }, []);
 
+  // ── Handlers ───────────────────────────────────────────────────────────────
   const toggleMaterial = (materialId) => {
-    setSelectedMaterials((current) => {
-      if (current.includes(materialId)) {
-        return current.filter((id) => id !== materialId);
-      }
-      return [...current, materialId];
-    });
+    setSelectedMaterials((current) =>
+      current.includes(materialId)
+        ? current.filter((id) => id !== materialId)
+        : [...current, materialId]
+    );
   };
 
   const showingSamples = !loading && !error && points.length === 0;
@@ -423,7 +508,6 @@ const RecyclingMap = () => {
     setFullReady(false);
     setIsMapExpanded(true);
   };
-
   const closeModal = () => {
     setIsMapExpanded(false);
     setFullReady(false);
@@ -431,16 +515,11 @@ const RecyclingMap = () => {
 
   const handlePreviewLoadEnd = () => {
     setPreviewReady(true);
-    if (previewWebViewRef.current) {
-      previewWebViewRef.current.postMessage(mapPayload);
-    }
+    if (previewWebViewRef.current) previewWebViewRef.current.postMessage(mapPayload);
   };
-
   const handleFullLoadEnd = () => {
     setFullReady(true);
-    if (fullWebViewRef.current) {
-      fullWebViewRef.current.postMessage(mapPayload);
-    }
+    if (fullWebViewRef.current) fullWebViewRef.current.postMessage(mapPayload);
   };
 
   const handleShouldStartLoadWithRequest = (request) => {
@@ -453,26 +532,38 @@ const RecyclingMap = () => {
   };
 
   const locationCountText = loading
-    ? 'Loading locations...'
-    : `${filteredPoints.length} locations nearby`;
+    ? 'Loading locations…'
+    : `${filteredPoints.length} location${filteredPoints.length !== 1 ? 's' : ''} nearby`;
 
+  // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <View style={styles.container}>
-      <TouchableOpacity 
-        style={styles.card}
-        onPress={openModal}
-        activeOpacity={0.9}
-      >
-        <View style={styles.header}>
-          <View style={styles.iconBadge}>
-            <Text style={styles.icon}>🗺️</Text>
+      {/* ── Preview card ── */}
+      <TouchableOpacity style={styles.card} onPress={openModal} activeOpacity={0.92}>
+
+        {/* Gradient header strip */}
+        <LinearGradient
+          colors={['#1E7A4A', '#155c37']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.cardGradientHeader}
+        >
+          <View style={styles.header}>
+            <View style={styles.iconBadge}>
+              <Text style={styles.icon}>🗺️</Text>
+            </View>
+            <View style={styles.headerText}>
+              <Text style={styles.title}>Recycling Near You</Text>
+              <Text style={styles.subtitle}>Tap to explore the full map</Text>
+            </View>
+            <View style={styles.liveBadge}>
+              <View style={styles.liveDot} />
+              <Text style={styles.liveText}>LIVE</Text>
+            </View>
           </View>
-          <View style={styles.headerText}>
-            <Text style={styles.title}>Recycling Near You</Text>
-            <Text style={styles.subtitle}>Tap to explore map</Text>
-          </View>
-        </View>
-        
+        </LinearGradient>
+
+        {/* Map preview */}
         <View style={styles.mapPreview}>
           <WebView
             ref={previewWebViewRef}
@@ -483,50 +574,61 @@ const RecyclingMap = () => {
             onLoadEnd={handlePreviewLoadEnd}
             onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
           />
+          {/* Expand button – bottom-right corner */}
           <View style={styles.overlay}>
             <View style={styles.expandButton}>
-              <Text style={styles.expandIcon}>🔍</Text>
+              <Text style={styles.expandIcon}>⤢</Text>
               <Text style={styles.expandText}>View Full Map</Text>
             </View>
           </View>
         </View>
 
-        <View style={styles.statusRow}>
-          {loading ? (
-            <ActivityIndicator size="small" color="#255938" />
-          ) : null}
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-          {offlineNotice ? (
-            <Text style={styles.noticeText}>Showing cached data</Text>
-          ) : null}
-          {fallbackNotice ? (
-            <Text style={styles.noticeText}>Showing broader results</Text>
-          ) : null}
-          {showingSamples ? (
-            <Text style={styles.noticeText}>Showing sample locations</Text>
-          ) : null}
-        </View>
-        
-        <View style={styles.locationCount}>
-          <Text style={styles.countText}>{locationCountText}</Text>
+        {/* Status row */}
+        {(loading || error || offlineNotice || fallbackNotice || showingSamples) ? (
+          <View style={styles.statusRow}>
+            {loading && <ActivityIndicator size="small" color="#1E7A4A" />}
+            {error       && <Text style={styles.errorText}>{error}</Text>}
+            {offlineNotice  && <Text style={styles.noticeText}>📶 Showing cached data</Text>}
+            {fallbackNotice && <Text style={styles.noticeText}>🌍 Showing broader results</Text>}
+            {showingSamples && <Text style={styles.noticeText}>📍 Showing sample locations</Text>}
+          </View>
+        ) : null}
+
+        {/* Card footer with count */}
+        <View style={styles.cardFooter}>
+          <View style={styles.footerLeft}>
+            <View style={styles.countPill}>
+              <View style={styles.countDot} />
+              <Text style={styles.countText}>{locationCountText}</Text>
+            </View>
+          </View>
+          <Text style={styles.footerArrow}>›</Text>
         </View>
       </TouchableOpacity>
 
-      <Modal
-        visible={isMapExpanded}
-        animationType="slide"
-        onRequestClose={closeModal}
-      >
+      {/* ── Full-screen Modal ── */}
+      <Modal visible={isMapExpanded} animationType="slide" onRequestClose={closeModal}>
         <View style={styles.modalContainer}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Recycling Centers</Text>
-            <TouchableOpacity 
-              style={styles.closeButton}
-              onPress={closeModal}
-            >
-              <Text style={styles.closeText}>✕</Text>
-            </TouchableOpacity>
-          </View>
+
+          {/* Gradient modal header */}
+          <LinearGradient
+            colors={['#1E7A4A', '#155c37']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.modalGradientHeader}
+          >
+            <View style={styles.modalHeaderContent}>
+              <View style={styles.modalTitleRow}>
+                <Text style={styles.modalLabel}>Map View</Text>
+                <Text style={styles.modalTitle}>Recycling Centers</Text>
+              </View>
+              <TouchableOpacity style={styles.closeButton} onPress={closeModal}>
+                <Text style={styles.closeText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </LinearGradient>
+
+          {/* Material filter chips */}
           <ScrollView
             horizontal
             style={styles.modalFiltersContainer}
@@ -535,27 +637,32 @@ const RecyclingMap = () => {
           >
             {MATERIAL_FILTERS.map((filter) => {
               const isActive = selectedMaterials.includes(filter.id);
-              const chipColor = MATERIAL_COLORS[filter.id] || MATERIAL_COLORS.default;
+              const chipColor = MATERIAL_CHIP_COLORS[filter.id] || MATERIAL_CHIP_COLORS.default;
+              const useDarkText = DARK_TEXT_CHIPS.has(filter.id);
               return (
                 <TouchableOpacity
                   key={filter.id}
                   style={[
                     styles.filterChip,
-                    { backgroundColor: chipColor },
-                    isActive ? styles.filterChipActive : styles.filterChipInactive
+                    { backgroundColor: isActive ? chipColor : `${chipColor}55` },
+                    isActive ? styles.filterChipActive : styles.filterChipInactive,
                   ]}
                   onPress={() => toggleMaterial(filter.id)}
                 >
-                  <Text style={[
-                    styles.filterText,
-                    { color: '#111827' }
-                  ]}>
+                  <Text
+                    style={[
+                      styles.filterText,
+                      useDarkText ? styles.filterTextDark : null,
+                    ]}
+                  >
                     {filter.label}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
+
+          {/* Full map */}
           <WebView
             ref={fullWebViewRef}
             source={{ html: leafletHTML }}
