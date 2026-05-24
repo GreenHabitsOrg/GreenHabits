@@ -1,27 +1,36 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import * as Location from 'expo-location';
 import { WebView } from 'react-native-webview';
 import { fetchRecyclingPoints } from '../../../api/Recycling/recyclingPointsService';
 import styles from './Styles/RecyclingMapStyles';
 import { SAMPLE_LOCATIONS } from './locations';
 
-const DEFAULT_CENTER = { lat: 44.4268, lng: 26.1025 };
-const DEFAULT_ZOOM = 11;
+const DEFAULT_CENTER = { lat: 48.8566, lng: 2.3522 };
+const DEFAULT_ZOOM = 13;
 const USER_ZOOM = 13;
+const MIN_ZOOM = 13;
 const MATERIAL_FILTERS = [
   { id: 'glass', label: 'Glass' },
   { id: 'plastic', label: 'Plastic' },
   { id: 'metal', label: 'Metal' },
   { id: 'paper', label: 'Paper' },
+  { id: 'clothes', label: 'Clothes' },
+  { id: 'electronics', label: 'Electronics' },
 ];
 const MATERIAL_COLORS = {
   glass: '#2e7d32',
   metal: '#6b7280',
   plastic: '#facc15',
   paper: '#2563eb',
+  clothes: '#7c3aed',
+  electronics: '#ea580c',
   default: '#255938'
 };
+const MATERIAL_LABELS = MATERIAL_FILTERS.reduce((acc, filter) => {
+  acc[filter.id] = filter.label;
+  return acc;
+}, {});
 const MATERIAL_PRIORITY = MATERIAL_FILTERS.map((filter) => filter.id);
 const RecyclingMap = () => {
   const [isMapExpanded, setIsMapExpanded] = useState(false);
@@ -40,7 +49,7 @@ const RecyclingMap = () => {
   const fullWebViewRef = useRef(null);
   const locationWatchRef = useRef(null);
 
-  const leafletHTML = `
+  const leafletHTML = useMemo(() => `
     <!DOCTYPE html>
     <html>
     <head>
@@ -50,30 +59,63 @@ const RecyclingMap = () => {
       <style>
         body { margin: 0; padding: 0; }
         #map { height: 100vh; width: 100vw; }
+        .custom-pin { background: transparent; border: none; }
+        .pin-svg {
+          width: 32px;
+          height: 40px;
+          display: block;
+          filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.28));
+        }
+        .popup {
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+          min-width: 180px;
+        }
+        .popup-title {
+          font-weight: 700;
+          margin-bottom: 6px;
+          color: #1f2937;
+        }
+        .popup-line {
+          font-size: 12px;
+          margin-bottom: 4px;
+          color: #374151;
+        }
+        .popup-label {
+          font-weight: 600;
+          color: #111827;
+        }
+        .popup-action {
+          margin-top: 8px;
+        }
+        .popup-link {
+          display: inline-block;
+          font-size: 12px;
+          font-weight: 700;
+          color: #2563eb;
+          text-decoration: none;
+        }
       </style>
     </head>
     <body>
       <div id="map"></div>
       <script>
-        var map = L.map('map');
+        var minZoom = ${MIN_ZOOM};
+        var map = L.map('map', { minZoom: minZoom });
         var markersLayer = L.layerGroup().addTo(map);
-        var currentCenter = [44.4268, 26.1025];
-        var currentZoom = 11;
+        var currentCenter = [${DEFAULT_CENTER.lat}, ${DEFAULT_CENTER.lng}];
+        var currentZoom = ${DEFAULT_ZOOM};
         var userMarker = null;
+        var hasFitBounds = false;
 
+        currentZoom = Math.max(minZoom, currentZoom);
         map.setView(currentCenter, currentZoom);
         
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap contributors'
         }).addTo(map);
 
-        var materialColors = {
-          glass: '#2e7d32',
-          metal: '#6b7280',
-          plastic: '#facc15',
-          paper: '#2563eb',
-          default: '#255938'
-        };
+        var materialColors = ${JSON.stringify(MATERIAL_COLORS)};
+        var materialLabels = ${JSON.stringify(MATERIAL_LABELS)};
         
         function escapeHtml(value) {
           return String(value)
@@ -90,7 +132,7 @@ const RecyclingMap = () => {
           var lng = Number(center.lng);
           if (Number.isNaN(lat) || Number.isNaN(lng)) return;
           currentCenter = [lat, lng];
-          currentZoom = zoom || currentZoom || 11;
+          currentZoom = Math.max(minZoom, zoom || currentZoom || ${DEFAULT_ZOOM});
           map.setView(currentCenter, currentZoom);
         }
 
@@ -109,27 +151,77 @@ const RecyclingMap = () => {
           return materialColors.default;
         }
 
+        function createPinHtml(color) {
+          var safeColor = escapeHtml(color || '#255938');
+          return '<svg class="pin-svg" viewBox="0 0 32 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+            '<path d="M16 1C9.1 1 3.5 6.6 3.5 13.5C3.5 23.6 16 39 16 39C16 39 28.5 23.6 28.5 13.5C28.5 6.6 22.9 1 16 1Z" fill="' + safeColor + '" />' +
+            '<circle cx="16" cy="13.5" r="5.6" fill="#ffffff" opacity="0.95" />' +
+            '</svg>';
+        }
+
+        function formatMaterials(materials) {
+          if (!Array.isArray(materials) || materials.length === 0) return '';
+          var labels = materials.map(function(material) {
+            return materialLabels[material] || material;
+          });
+          return labels.join(', ');
+        }
+
         function setMarkers(points) {
           markersLayer.clearLayers();
           if (!Array.isArray(points)) return;
           points.forEach(function(point) {
             if (!point) return;
-            if (typeof point.lat !== 'number' || typeof point.lng !== 'number') return;
+            var lat = Number(point.lat);
+            var lng = Number(point.lng);
+            if (Number.isNaN(lat) || Number.isNaN(lng)) return;
             var name = escapeHtml(point.name || 'Recycling point');
-            var materials = Array.isArray(point.materials) ? point.materials.join(', ') : '';
-            var address = point.address ? '<br>' + escapeHtml(point.address) : '';
-            var details = materials ? '<br>' + escapeHtml(materials) : '';
+            var materialsText = formatMaterials(point.materials);
+            var address = point.address ? escapeHtml(point.address) : '';
+            var description = point.description ? escapeHtml(point.description) : '';
+            var routeUrl = 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
+            var materialsLine = materialsText
+              ? '<div class="popup-line"><span class="popup-label">Accepts:</span> ' + escapeHtml(materialsText) + '</div>'
+              : '';
+            var addressLine = address
+              ? '<div class="popup-line"><span class="popup-label">Address:</span> ' + address + '</div>'
+              : '';
+            var descriptionLine = description
+              ? '<div class="popup-line">' + description + '</div>'
+              : '';
             var color = resolveMarkerColor(point);
-            L.circleMarker([point.lat, point.lng], {
-              radius: 7,
-              color: color,
-              fillColor: color,
-              fillOpacity: 0.9,
-              weight: 2,
-            })
+            var pinIcon = L.divIcon({
+              className: 'custom-pin',
+              html: createPinHtml(color),
+              iconSize: [32, 40],
+              iconAnchor: [16, 39],
+              popupAnchor: [0, -34],
+            });
+            var popupHtml = '<div class="popup">' +
+              '<div class="popup-title">' + name + '</div>' +
+              materialsLine +
+              addressLine +
+              descriptionLine +
+              '<div class="popup-action"><a class="popup-link" href="' + routeUrl + '" target="_blank" rel="noreferrer">Open in Google Maps</a></div>' +
+              '</div>';
+            L.marker([lat, lng], { icon: pinIcon })
               .addTo(markersLayer)
-              .bindPopup('<b>' + name + '</b>' + details + address);
+              .bindPopup(popupHtml);
           });
+        }
+
+        function fitToMarkers(points) {
+          if (!Array.isArray(points) || points.length === 0) return;
+          var bounds = [];
+          points.forEach(function(point) {
+            var lat = Number(point.lat);
+            var lng = Number(point.lng);
+            if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+            bounds.push([lat, lng]);
+          });
+          if (bounds.length === 0) return;
+          map.fitBounds(bounds, { padding: [24, 24], maxZoom: ${DEFAULT_ZOOM} });
+          map.setZoom(Math.max(minZoom, map.getZoom()));
         }
 
         function setUserLocation(location) {
@@ -164,6 +256,10 @@ const RecyclingMap = () => {
           }
           if (Array.isArray(data.points)) {
             setMarkers(data.points);
+            if (data.fitToMarkers && !hasFitBounds) {
+              hasFitBounds = true;
+              fitToMarkers(data.points);
+            }
           }
           if (data.userLocation) {
             setUserLocation(data.userLocation);
@@ -175,7 +271,7 @@ const RecyclingMap = () => {
       </script>
     </body>
     </html>
-  `;
+  `, []);
 
   const basePoints = useMemo(
     () => (points.length > 0 ? points : SAMPLE_LOCATIONS),
@@ -195,6 +291,8 @@ const RecyclingMap = () => {
     center.lat === DEFAULT_CENTER.lat && center.lng === DEFAULT_CENTER.lng
       ? DEFAULT_ZOOM
       : USER_ZOOM;
+  const clampedMapZoom = Math.max(MIN_ZOOM, mapZoom);
+  const shouldFitBounds = !loading && points.length === 0;
 
   const pointsWithMarkers = useMemo(() => {
     const preferredOrder = selectedMaterials.length > 0 ? selectedMaterials : MATERIAL_PRIORITY;
@@ -215,11 +313,12 @@ const RecyclingMap = () => {
       JSON.stringify({
         type: 'update',
         center,
-        zoom: mapZoom,
+        zoom: clampedMapZoom,
         points: pointsWithMarkers,
         userLocation,
+        fitToMarkers: shouldFitBounds,
       }),
-    [center, mapZoom, pointsWithMarkers, userLocation]
+    [center, clampedMapZoom, pointsWithMarkers, shouldFitBounds, userLocation]
   );
 
   const sendMapData = () => {
@@ -344,6 +443,15 @@ const RecyclingMap = () => {
     }
   };
 
+  const handleShouldStartLoadWithRequest = (request) => {
+    const url = request?.url || '';
+    if (url.includes('google.com/maps/dir')) {
+      Linking.openURL(url).catch(() => {});
+      return false;
+    }
+    return true;
+  };
+
   const locationCountText = loading
     ? 'Loading locations...'
     : `${filteredPoints.length} locations nearby`;
@@ -373,6 +481,7 @@ const RecyclingMap = () => {
             scrollEnabled={false}
             pointerEvents="none"
             onLoadEnd={handlePreviewLoadEnd}
+            onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
           />
           <View style={styles.overlay}>
             <View style={styles.expandButton}>
@@ -418,7 +527,12 @@ const RecyclingMap = () => {
               <Text style={styles.closeText}>✕</Text>
             </TouchableOpacity>
           </View>
-          <View style={styles.modalFilters}>
+          <ScrollView
+            horizontal
+            style={styles.modalFiltersContainer}
+            contentContainerStyle={styles.modalFilters}
+            showsHorizontalScrollIndicator={false}
+          >
             {MATERIAL_FILTERS.map((filter) => {
               const isActive = selectedMaterials.includes(filter.id);
               const chipColor = MATERIAL_COLORS[filter.id] || MATERIAL_COLORS.default;
@@ -427,27 +541,27 @@ const RecyclingMap = () => {
                   key={filter.id}
                   style={[
                     styles.filterChip,
-                    { borderColor: chipColor },
-                    isActive && { backgroundColor: chipColor }
+                    { backgroundColor: chipColor },
+                    isActive ? styles.filterChipActive : styles.filterChipInactive
                   ]}
                   onPress={() => toggleMaterial(filter.id)}
                 >
                   <Text style={[
                     styles.filterText,
-                    { color: chipColor },
-                    isActive && { color: filter.id === 'plastic' ? '#000000' : '#FFFFFF' }
+                    { color: '#111827' }
                   ]}>
                     {filter.label}
                   </Text>
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
           <WebView
             ref={fullWebViewRef}
             source={{ html: leafletHTML }}
             style={styles.fullMap}
             onLoadEnd={handleFullLoadEnd}
+            onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
           />
         </View>
       </Modal>
