@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import {
   Animated,
   AppState,
@@ -1207,6 +1208,26 @@ export default function TaskCard({
             </View>
           </View>
         )}
+
+        <View style={styles.studySection}>
+          <View style={styles.studyIconBadge}>
+            <Ionicons name="flask-outline" size={16} color="#255938" />
+          </View>
+          <View style={styles.studyContent}>
+            <Text style={styles.studyLabel}>Science-backed</Text>
+            {study ? (
+              <Text style={styles.studyText}>
+                Based on{' '}
+                <Text style={styles.studyHighlight}>{study}</Text>
+              </Text>
+            ) : (
+              <Text style={styles.studyText}>
+                Impacts & rewards are calculated in real-time
+              </Text>
+            )}
+          </View>
+        </View>
+
 
         {isMotionTask && isTracking && (
           <View style={styles.metricsGrid}>

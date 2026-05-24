@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, Modal, Pressable, ScrollView } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import styles from './Styles/TaskInfoModalStyles';
 
@@ -67,9 +68,25 @@ export default function TaskInfoModal({
                   </View>
                   <Text style={styles.detailsText}>{description}</Text>
                 </View>
-                
-                <Text style={styles.sectionTitle}>CO₂ Source</Text>
-                <Text style={styles.modalText}>{study || 'No study data available'}</Text>
+
+                <View style={styles.studySection}>
+                  <View style={styles.studyIconBadge}>
+                    <Ionicons name="flask-outline" size={16} color="#255938" />
+                  </View>
+                  <View style={styles.studyContent}>
+                    <Text style={styles.studyLabel}>Science-backed</Text>
+                    {study ? (
+                      <Text style={styles.studyText}>
+                        Based on{' '}
+                        <Text style={styles.studyHighlight}>{study}</Text>
+                      </Text>
+                    ) : (
+                      <Text style={styles.studyText}>
+                        Impacts & rewards are calculated in real-time
+                      </Text>
+                    )}
+                  </View>
+                </View>
               </ScrollView>
 
               {/* Close Button */}

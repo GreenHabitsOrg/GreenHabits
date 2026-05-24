@@ -146,6 +146,51 @@ const styles = StyleSheet.create({
     color: GREEN,
   },
 
+  // ── Study / science-backed section ────────────────────────
+  studySection: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: 'rgba(37, 89, 56, 0.06)',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(37, 89, 56, 0.14)',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+    gap: 10,
+  },
+  studyIconBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: 'rgba(37, 89, 56, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  studyContent: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  studyLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: TEXT_MUTED,
+    textTransform: 'uppercase',
+    letterSpacing: 1.1,
+    marginBottom: 2,
+  },
+  studyText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: TEXT_BODY,
+    lineHeight: 17,
+  },
+  studyHighlight: {
+    fontWeight: '700',
+    color: GREEN,
+  },
+
   // ── Motion metrics grid ────────────────────────────────────
   metricsGrid: {
     flexDirection: 'row',
