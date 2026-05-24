@@ -202,6 +202,7 @@ export default function Redeem({ navigation }) {
 
         <View style={styles.backToTasksContainer}>
           <View style={styles.backToTasksCard}>
+
             <View style={styles.backToTasksIconContainer}>
               <Text style={styles.backToTasksIcon}>✅</Text>
             </View>
@@ -216,10 +217,11 @@ export default function Redeem({ navigation }) {
             <TouchableOpacity
               style={styles.backToTasksButton}
               onPress={handleBackToTasks}
-              activeOpacity={0.85}
+              activeOpacity={0.78}
             >
               <Text style={styles.backToTasksButtonText}>View</Text>
             </TouchableOpacity>
+
           </View>
         </View>
 
