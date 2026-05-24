@@ -1,164 +1,226 @@
 import { StyleSheet } from "react-native";
 
+// ─────────────────────────────────────────────────────────────
+//  REWARD CARD  (shown on the Redeem page)
+//  Design language: forest green accent, frosted glass,
+//  strong left stripe, premium button system.
+// ─────────────────────────────────────────────────────────────
+
+const GREEN       = '#255938';
+const GREEN_DARK  = '#1A3D2A';
+const GREEN_LIGHT = 'rgba(37, 89, 56, 0.10)';
+const TERRA       = '#B39283';
+const TERRA_DARK  = '#8C6A57';
+const CREAM       = '#F5FBF7';
+const OFF_WHITE   = '#FFF9F4';
+const TEXT_DARK   = '#1A3222';
+const TEXT_MID    = '#4E6A58';
+const TEXT_MUTED  = '#7A9282';
+
 const styles = StyleSheet.create({
+
+  // ── Card shell ─────────────────────────────────────────────
   cardContainer: {
-    borderRadius: 16,
-    marginBottom: 20,
-    padding: 20,
-    overflow: "hidden",
+    borderRadius: 24,
+    marginBottom: 18,
+    overflow: 'hidden',
+    // Outer shadow
+    shadowColor: GREEN_DARK,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.13,
+    shadowRadius: 22,
+    elevation: 8,
   },
   card: {
-    backgroundColor: "rgba(221, 230, 222, 0.65)",
-    borderColor: "#ffffff",
-    borderWidth: 1.5,
-    opacity: 1,
+    backgroundColor: 'rgba(245, 251, 247, 0.96)',
+    // Left accent stripe — green when available, terracotta when locked
+    borderLeftWidth: 5,
+    borderLeftColor: GREEN,
+    borderWidth: 1,
+    borderColor: 'rgba(197, 217, 208, 0.70)',
+    padding: 20,
   },
   cardDisabled: {
-    opacity: 0.7,
+    opacity: 0.65,
+    borderLeftColor: TERRA,
   },
+
+  // ── Favourite button ───────────────────────────────────────
   favoriteButton: {
-    position: "absolute",
-    right: 16,
-    top: 16,
+    position: 'absolute',
+    right: 14,
+    top: 14,
     zIndex: 10,
-    padding: 4,
+    padding: 7,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.70)',
+    borderWidth: 1,
+    borderColor: 'rgba(37, 89, 56, 0.10)',
   },
   favoriteIcon: {
-    fontSize: 24,
+    fontSize: 18,
   },
   favoriteIconActive: {
-    color: "#B39283",
+    color: TERRA,
   },
   favoriteIconInactive: {
-    color: "rgba(37, 89, 56, 0.2)",
+    color: 'rgba(37, 89, 56, 0.20)',
   },
+
+  // ── Title row ──────────────────────────────────────────────
   titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-    paddingRight: 32,
-    marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingRight: 38,
+    marginBottom: 10,
   },
   iconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: "rgba(255, 255, 255, 0.4)",
-    alignItems: "center",
-    justifyContent: "center",
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: GREEN_LIGHT,
+    borderWidth: 1.5,
+    borderColor: 'rgba(37, 89, 56, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: GREEN,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 3,
   },
   iconText: {
-    fontSize: 24,
+    fontSize: 26,
   },
   rewardName: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#255938",
+    fontSize: 17,
+    fontWeight: '800',
+    color: TEXT_DARK,
     flexShrink: 1,
+    letterSpacing: 0.05,
+    lineHeight: 22,
   },
+
+  // ── Description ────────────────────────────────────────────
   description: {
-    fontSize: 14,
+    fontSize: 13,
     marginBottom: 16,
-    lineHeight: 20,
-    color: "#5c7a65",
+    lineHeight: 19,
+    color: TEXT_MID,
+    fontWeight: '500',
   },
+
+  // ── Progress bar ───────────────────────────────────────────
   progressTrack: {
-    height: 8,
-    width: "100%",
-    backgroundColor: "#FFFFFF",
+    height: 5,
+    width: '100%',
+    backgroundColor: 'rgba(197, 217, 208, 0.55)',
     borderRadius: 999,
-    overflow: "hidden",
-    marginBottom: 16,
+    overflow: 'hidden',
+    marginBottom: 18,
   },
   progressFillBase: {
-    width: "0%",
-    height: "100%",
+    height: '100%',
     borderRadius: 999,
   },
   progressFillOpacity: {
-    opacity: 0.9,
+    opacity: 1,
   },
   progressFillRedeemable: {
-    backgroundColor: "#255938",
+    backgroundColor: GREEN,
   },
   progressFillLocked: {
-    backgroundColor: "#B39283",
+    backgroundColor: TERRA,
   },
+
+  // ── Footer row ─────────────────────────────────────────────
   footerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
+
+  // ── Cost display ───────────────────────────────────────────
   costLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    color: "#B39283",
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 1.2,
+    color: TEXT_MUTED,
+    marginBottom: 2,
   },
   costValue: {
-    fontWeight: "700",
-    fontSize: 18,
-    color: "#255938",
+    fontWeight: '800',
+    fontSize: 22,
+    color: TEXT_DARK,
+    lineHeight: 26,
   },
   costUnit: {
-    fontSize: 14,
-    fontWeight: "400",
-    color: "#5c7a65",
+    fontSize: 13,
+    fontWeight: '500',
+    color: TEXT_MID,
   },
+
+  // ── Buttons row ────────────────────────────────────────────
   buttonsRow: {
-    flexDirection: "row",
-    gap: 12,
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
   },
+
+  // ── Redeem button ──────────────────────────────────────────
   redeemButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#255938",
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   redeemButtonEnabled: {
-    backgroundColor: "#255938",
-    shadowOpacity: 0.3,
-    elevation: 4,
+    backgroundColor: GREEN,
+    shadowColor: GREEN_DARK,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.38,
+    shadowRadius: 12,
+    elevation: 7,
   },
   redeemButtonDisabled: {
-    backgroundColor: "#C5D9D0",
+    backgroundColor: 'rgba(197, 217, 208, 0.50)',
     shadowOpacity: 0,
     elevation: 0,
   },
   buttonTextBase: {
-    fontWeight: "700",
-    fontSize: 14,
+    fontWeight: '800',
+    fontSize: 13,
+    letterSpacing: 0.7,
   },
   redeemButtonTextEnabled: {
-    color: "#F5EFE6",
+    color: '#EDF9F1',
   },
   redeemButtonTextDisabled: {
-    color: "#255938",
+    color: TEXT_MID,
   },
+
+  // ── Gift button ────────────────────────────────────────────
   giftButton: {
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    backgroundColor: "transparent",
+    paddingVertical: 12,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    backgroundColor: 'transparent',
   },
   giftButtonEnabled: {
-    borderColor: "#B39283",
+    borderColor: TERRA,
   },
   giftButtonDisabled: {
-    borderColor: "#C5D9D0",
+    borderColor: 'rgba(197, 217, 208, 0.65)',
   },
   giftButtonTextEnabled: {
-    color: "#B39283",
+    color: TERRA_DARK,
   },
   giftButtonTextDisabled: {
-    color: "#9ca3af",
+    color: '#9ca3af',
   },
 });
 
