@@ -7,9 +7,9 @@ import styles from './Styles/RecyclingMapStyles';
 import { SAMPLE_LOCATIONS } from './locations';
 
 const DEFAULT_CENTER = { lat: 48.8566, lng: 2.3522 };
-const DEFAULT_ZOOM = 13;
-const USER_ZOOM = 13;
-const MIN_ZOOM = 13;
+const DEFAULT_ZOOM = 7;
+const USER_ZOOM = 7;
+const MIN_ZOOM = 7;
 const MATERIAL_FILTERS = [
   { id: 'glass', label: 'Glass' },
   { id: 'plastic', label: 'Plastic' },
