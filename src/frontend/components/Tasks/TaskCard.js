@@ -6,6 +6,7 @@ import {
   Text,
   Pressable,
   ActivityIndicator,
+  Image,
   Alert,
   Modal,
   Easing,
@@ -43,6 +44,7 @@ const REALTIME_STEP_SAMPLE_RATE_MS = 30;
 const REALTIME_STEP_MIN_INTERVAL_MS = 360;
 const START_LOADER_SPIN_MS = 1200;
 const START_LOADER_PULSE_MS = 1400;
+const LOADING_LOGO_SOURCE = require('../../../../assets/icon.png');
 
 export default function TaskCard({
   category,
@@ -97,6 +99,9 @@ export default function TaskCard({
   const normalizedTaskType = typeof taskType === 'string' ? taskType.trim().toLowerCase() : '';
   const isMotionTask = normalizedTaskType === 'motion';
   const isVisionTask = normalizedTaskType === 'vision';
+  const isCompletionLoading =
+    !isStarting && ['submitting', 'pending', 'validating'].includes(validationStatus);
+  const isLoaderActive = isStarting || isCompletionLoading;
 
   useEffect(() => {
     return () => {
@@ -111,7 +116,7 @@ export default function TaskCard({
   }, []);
 
   useEffect(() => {
-    if (!isStarting) {
+    if (!isLoaderActive) {
       startSpinAnim.stopAnimation();
       startPulseAnim.stopAnimation();
       startSpinAnim.setValue(0);
@@ -152,7 +157,7 @@ export default function TaskCard({
       spinLoop.stop();
       pulseLoop.stop();
     };
-  }, [isStarting, startPulseAnim, startSpinAnim]);
+  }, [isLoaderActive, startPulseAnim, startSpinAnim]);
 
   const clearCollectedMotionData = () => {
     routePointsRef.current = [];
@@ -220,12 +225,34 @@ export default function TaskCard({
   };
 
   const getStatusMessage = (status) => {
-    if (status === 'submitting' || status === 'pending') {
-      return 'Sending data...';
+    if (status === 'submitting') {
+      if (isVisionTask) {
+        return 'Analyzing your photo...';
+      }
+      if (isMotionTask) {
+        return 'Submitting your walk...';
+      }
+      return 'Completing task...';
+    }
+
+    if (status === 'pending') {
+      if (isVisionTask) {
+        return 'Analyzing your photo...';
+      }
+      if (isMotionTask) {
+        return 'Waiting for validation...';
+      }
+      return 'Completing task...';
     }
 
     if (status === 'validating') {
-      return 'Analyzing your walk...';
+      if (isVisionTask) {
+        return 'Analyzing your photo...';
+      }
+      if (isMotionTask) {
+        return 'Validating your walk...';
+      }
+      return 'Finalizing task...';
     }
 
     if (status === 'queued') {
@@ -677,7 +704,7 @@ export default function TaskCard({
 
     setValidating(true);
     setValidationStatus('submitting');
-    setValidationMessage('Completing task...');
+    setValidationMessage(getStatusMessage('submitting'));
     setValidationError('');
 
     try {
@@ -751,8 +778,8 @@ export default function TaskCard({
     const mediaType = asset.mimeType || 'image/jpeg';
 
     setValidating(true);
-    setValidationStatus('validating');
-    setValidationMessage('Analyzing your photo...');
+    setValidationStatus('submitting');
+    setValidationMessage(getStatusMessage('submitting'));
     setValidationError('');
 
     try {
@@ -785,8 +812,8 @@ export default function TaskCard({
         const { status, verdict, errorCode, errorMessageSafe } = update;
 
         if (status === 'pending' || status === 'validating') {
-          setValidationStatus('validating');
-          setValidationMessage(getStatusMessage('validating'));
+          setValidationStatus(status);
+          setValidationMessage(getStatusMessage(status));
           return;
         }
 
@@ -1095,18 +1122,30 @@ export default function TaskCard({
     { key: 'distance', label: 'Distance', value: formatDistanceLabel(distanceKm) },
   ];
 
-  const startSpin = startSpinAnim.interpolate({
+  const loaderSpin = startSpinAnim.interpolate({
     inputRange: [0, 1],
     outputRange: ['0deg', '360deg'],
   });
-  const startPulseScale = startPulseAnim.interpolate({
+  const loaderPulseScale = startPulseAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0.9, 1.15],
   });
-  const startPulseOpacity = startPulseAnim.interpolate({
+  const loaderPulseOpacity = startPulseAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [0.35, 0.75],
   });
+  const completionKicker = isMotionTask
+    ? 'Motion validation'
+    : isVisionTask
+      ? 'Photo validation'
+      : 'Task completion';
+  const completionTitle = isMotionTask
+    ? 'Validating your walk'
+    : isVisionTask
+      ? 'Reviewing your photo'
+      : 'Completing task';
+  const completionSubtitle =
+    validationMessage || getStatusMessage(validationStatus) || 'Working on it...';
 
   const handleActionPress = async () => {
     if (validating || isStarting) {
@@ -1209,7 +1248,7 @@ export default function TaskCard({
             onPress={handleActionPress}
             disabled={validating || isStarting}
           >
-            {validating ? (
+            {validating && !isCompletionLoading ? (
               <ActivityIndicator size="small" color="#F7F6F2" />
             ) : (
               <Text style={styles.primaryButtonText}>
@@ -1237,8 +1276,8 @@ export default function TaskCard({
                 style={[
                   styles.loadingPulse,
                   {
-                    opacity: startPulseOpacity,
-                    transform: [{ scale: startPulseScale }],
+                    opacity: loaderPulseOpacity,
+                    transform: [{ scale: loaderPulseScale }],
                   },
                 ]}
               />
@@ -1246,14 +1285,61 @@ export default function TaskCard({
                 style={[
                   styles.loadingRing,
                   {
-                    transform: [{ rotate: startSpin }],
+                    transform: [{ rotate: loaderSpin }],
                   },
                 ]}
               />
-              <View style={styles.loadingDot} />
+              <View style={styles.loadingLogoShell}>
+                <Image
+                  source={LOADING_LOGO_SOURCE}
+                  style={styles.loadingLogo}
+                  resizeMode="cover"
+                />
+              </View>
             </View>
             <Text style={styles.loadingTitle}>Preparing your walk</Text>
             <Text style={styles.loadingSubtitle}>Calibrating sensors and syncing GPS...</Text>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={isCompletionLoading}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {}}
+      >
+        <View style={styles.loadingOverlay}>
+          <View style={styles.loadingCard}>
+            <View style={styles.loadingHeader}>
+              <Animated.View
+                style={[
+                  styles.loadingPulse,
+                  {
+                    opacity: loaderPulseOpacity,
+                    transform: [{ scale: loaderPulseScale }],
+                  },
+                ]}
+              />
+              <Animated.View
+                style={[
+                  styles.loadingRing,
+                  {
+                    transform: [{ rotate: loaderSpin }],
+                  },
+                ]}
+              />
+              <View style={styles.loadingLogoShell}>
+                <Image
+                  source={LOADING_LOGO_SOURCE}
+                  style={styles.loadingLogo}
+                  resizeMode="cover"
+                />
+              </View>
+            </View>
+            <Text style={styles.loadingKicker}>{completionKicker}</Text>
+            <Text style={styles.loadingTitle}>{completionTitle}</Text>
+            <Text style={styles.loadingSubtitle}>{completionSubtitle}</Text>
           </View>
         </View>
       </Modal>
