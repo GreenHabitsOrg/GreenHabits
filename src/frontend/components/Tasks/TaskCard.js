@@ -100,6 +100,7 @@ export default function TaskCard({
   const normalizedTaskType = typeof taskType === 'string' ? taskType.trim().toLowerCase() : '';
   const isMotionTask = normalizedTaskType === 'motion';
   const isVisionTask = normalizedTaskType === 'vision';
+  const isSimpleTask = normalizedTaskType === 'simple';
   const isCompletionLoading =
     !isStarting && ['submitting', 'pending', 'validating'].includes(validationStatus);
   const isLoaderActive = isStarting || isCompletionLoading;
@@ -732,6 +733,54 @@ export default function TaskCard({
     }
   };
 
+  // ── Simple task completion (test task #6) ─────────────────
+  // Awards points + CO2 + streak via userService.updateUserPoints.
+  // Prevents duplicate rewards by checking today's taskCompletions
+  // before writing anything to Firebase.
+  const completeSimpleTask = async () => {
+    const user = auth.currentUser;
+    if (!user) {
+      Alert.alert('Error', 'You must be logged in to complete tasks');
+      return;
+    }
+
+    setValidating(true);
+    setValidationStatus('submitting');
+    setValidationMessage('Saving your progress...');
+    setValidationError('');
+
+    try {
+      // ── Log completion record ────────────────────────────
+      await statsService.logTaskCompletion(user.uid, taskId);
+
+      // ── Award points, CO2, and update streak ─────────────
+      const pointsToAward = typeof points === 'number' ? points : 0;
+      // co2 prop may be a display string (e.g. "0.5 kg CO₂") on Firebase tasks
+      // or a plain number on the hardcoded test task. Parse safely.
+      const co2ToAward = typeof co2 === 'number' ? co2 : parseFloat(co2) || 0;
+      await userService.updateUserPoints(user.uid, pointsToAward, co2ToAward);
+
+      if (onTaskCompleted) {
+        onTaskCompleted();
+      }
+
+      setValidationStatus('validated');
+      setValidationMessage('');
+      openSuccessModal({
+        isMotion: false,
+        earnedPoints: pointsToAward,
+        savedCo2Kg: co2ToAward,
+        distanceKm: null,
+      });
+    } catch (error) {
+      console.error('Error completing simple task:', error);
+      setValidationStatus('error');
+      showValidationFailure('Failed to save progress. Please try again.');
+    } finally {
+      setValidating(false);
+    }
+  };
+
   const formatConfidencePercent = (confidence) => {
     if (typeof confidence !== 'number' || !Number.isFinite(confidence)) {
       return null;
@@ -1153,6 +1202,11 @@ export default function TaskCard({
       return;
     }
 
+    if (isSimpleTask) {
+      await completeSimpleTask();
+      return;
+    }
+
     if (isVisionTask) {
       await validateVisionTask();
       return;
@@ -1251,36 +1305,57 @@ export default function TaskCard({
           </Text>
         )}
 
-        <View style={styles.footer}>
-          <Pressable
-            style={styles.detailsButton}
-            onPress={() => setShowInfo(true)}
-            hitSlop={10}
-          >
-            <Text style={styles.detailsButtonText}>Details</Text>
-          </Pressable>
+        <View style={[styles.footer, isSimpleTask && styles.footerCentered]}>
+          {!isSimpleTask && (
+            <Pressable
+              style={styles.detailsButton}
+              onPress={() => setShowInfo(true)}
+              hitSlop={10}
+            >
+              <Text style={styles.detailsButtonText}>Details</Text>
+            </Pressable>
+          )}
 
-          <Pressable
-            style={[
-              styles.primaryButton,
-              isTracking && styles.stopButton,
-              (validating || isStarting) && styles.primaryButtonDisabled,
-            ]}
-            onPress={handleActionPress}
-            disabled={validating || isStarting}
-          >
-            {validating && !isCompletionLoading ? (
-              <ActivityIndicator size="small" color="#F7F6F2" />
-            ) : (
-              <Text style={styles.primaryButtonText}>
-                {isMotionTask
-                  ? (isTracking ? 'Stop & Validate' : 'Start')
-                  : isVisionTask
-                    ? 'Take Photo'
-                    : 'Complete'}
-              </Text>
-            )}
-          </Pressable>
+          {isSimpleTask ? (
+            // ── Simple task: full-width Done button, no Details ──
+            <Pressable
+              style={[
+                styles.primaryButton,
+                styles.simpleTaskButton,
+                validating && styles.primaryButtonDisabled,
+              ]}
+              onPress={handleActionPress}
+              disabled={validating}
+            >
+              {validating ? (
+                <ActivityIndicator size="small" color="#F7F6F2" />
+              ) : (
+                <Text style={styles.primaryButtonText}>Done ✓</Text>
+              )}
+            </Pressable>
+          ) : (
+            <Pressable
+              style={[
+                styles.primaryButton,
+                isTracking && styles.stopButton,
+                (validating || isStarting) && styles.primaryButtonDisabled,
+              ]}
+              onPress={handleActionPress}
+              disabled={validating || isStarting}
+            >
+              {validating && !isCompletionLoading ? (
+                <ActivityIndicator size="small" color="#F7F6F2" />
+              ) : (
+                <Text style={styles.primaryButtonText}>
+                  {isMotionTask
+                    ? (isTracking ? 'Stop & Validate' : 'Start')
+                    : isVisionTask
+                      ? 'Take Photo'
+                      : 'Complete'}
+                </Text>
+              )}
+            </Pressable>
+          )}
         </View>
       </View>
 

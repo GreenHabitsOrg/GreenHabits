@@ -294,6 +294,17 @@ const styles = StyleSheet.create({
     shadowColor: TERRA_DARK,
   },
 
+  // Footer variant for simple tasks (Done button only — no Details sibling)
+  footerCentered: {
+    justifyContent: 'flex-end',
+  },
+
+  // Simple task Done button — stretches to fill available space
+  simpleTaskButton: {
+    flex: 1,
+    alignSelf: 'stretch',
+  },
+
   // ── Loading overlay (modal) ────────────────────────────────
   loadingOverlay: {
     flex: 1,
