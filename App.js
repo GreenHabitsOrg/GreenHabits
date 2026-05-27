@@ -5,6 +5,7 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuthContext } from './src/context/AuthContext';
+import { StatsProvider } from './src/context/StatsContext';
 import * as Notifications from "expo-notifications";
 
 import MainScreen from "./src/frontend/page/MainScreen";
@@ -164,11 +165,13 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <NavigationContainer ref={navigationRef}>
-          <RootNavigator />
-          <NotificationBootstrap navigationRef={navigationRef} />
-          <StatusBar style="auto" />
-        </NavigationContainer>
+        <StatsProvider>
+          <NavigationContainer ref={navigationRef}>
+            <RootNavigator />
+            <NotificationBootstrap navigationRef={navigationRef} />
+            <StatusBar style="auto" />
+          </NavigationContainer>
+        </StatsProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

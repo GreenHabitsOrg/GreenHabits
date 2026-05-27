@@ -1,36 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useAuthContext } from '../../../context/AuthContext';
-import { userService } from '../../../api/User/userService';
+import { useStatsContext } from '../../../context/StatsContext';
 import styles from './Styles/EcoStatsStyles';
 
 const EcoStats = () => {
   const navigation = useNavigation();
-  const { user } = useAuthContext();
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { stats, loading } = useStatsContext();
   const STATS_PAGE_INDEX = 3;
-
-  useEffect(() => {
-    const fetchUserStats = async () => {
-      if (user?.uid) {
-        try {
-          const userProfile = await userService.getUserProfile(user.uid);
-          if (userProfile?.stats) {
-            setStats(userProfile.stats);
-          }
-        } catch (error) {
-          console.error('Error fetching user stats:', error);
-        } finally {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchUserStats();
-  }, [user]);
 
   const formatNumber = (num) => {
     if (num >= 1000) {
@@ -39,7 +17,7 @@ const EcoStats = () => {
     return num?.toString() || '0';
   };
 
-  if (loading) {
+  if (loading && !stats) {
     return (
       <View style={styles.container}>
         <ActivityIndicator size="large" color="#255938" />
