@@ -37,7 +37,22 @@ export default function TasksList({ onTaskCompleted }) {
 
   const motionTasks = tagged_tasks.filter((task) => task.taskType === 'motion').slice(0, 2);
   const visualTasks = tagged_tasks.filter((task) => task.taskType === 'vision').slice(0, 3);
-  const display_tasks = [...motionTasks, ...visualTasks];
+
+  // ── Test task #6 ─────────────────────────────────────────
+  // Internal-only: no validation required. Reuses the existing
+  // reward/completion workflow (points + CO2 + streak).
+  const TEST_TASK_6 = {
+    id: 'test_task_6',
+    taskType: 'simple',
+    category: 'Testing',
+    title: 'Daily Check-in',
+    description: 'Mark today as an active green day. No proof needed — just confirm you are engaged with your sustainability journey.',
+    points: 10,
+    co2: '0.1 kg CO₂',
+    study: null,
+  };
+
+  const display_tasks = [...motionTasks, ...visualTasks, TEST_TASK_6];
 
   useEffect(() => {
     async function fetchTasks() {

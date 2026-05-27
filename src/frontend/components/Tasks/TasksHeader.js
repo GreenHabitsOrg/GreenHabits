@@ -1,26 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { View, Text } from 'react-native';
-import { auth } from '../../../firebase_config/firebase';
-import { userService } from '../../../api/User/userService';
+import { useStatsContext } from '../../../context/StatsContext';
 import styles from './Styles/TasksHeaderStyles';
 
 export default function TasksHeader() {
-  const [userPoints, setUserPoints] = useState(0);
-
-  useEffect(() => {
-    async function fetchPoints() {
-      const user = auth.currentUser;
-      if (user) {
-        try {
-          const points = await userService.getUserPoints(user.uid);
-          setUserPoints(points);
-        } catch (error) {
-          console.error('Error fetching points:', error);
-        }
-      }
-    }
-    fetchPoints();
-  }, []);
+  const { stats } = useStatsContext();
+  const userPoints = stats?.availablePoints || 0;
 
   return (
     <View style={styles.container}>

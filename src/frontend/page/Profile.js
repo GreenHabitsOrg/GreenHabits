@@ -5,10 +5,15 @@ import PointsBanner from "../components/Profile/PointsBanner";
 import ProfileStats from "../components/Profile/ProfileStats";
 import ProfileSettings from "../components/Profile/ProfileSettings";
 import { useProfile } from "../components/Profile/Hooks";
+import { useStatsContext } from "../../context/StatsContext";
 import styles from "../components/Profile/Styles/ProfilePageStyles";
 
 const Profile = () => {
 	const { profile, loading, error, refreshProfile } = useProfile();
+	const { stats: liveStats } = useStatsContext();
+	const profileWithLiveStats = profile
+		? { ...profile, stats: liveStats || profile.stats }
+		: profile;
 
 	console.log("[Profile] State:", { hasProfile: !!profile, loading, hasError: !!error });
 
@@ -25,7 +30,7 @@ const Profile = () => {
 		console.error("[Profile] Error:", error);
 	}
 
-	if (!profile) {
+	if (!profileWithLiveStats) {
 		console.warn("[Profile] No profile data!");
 		return (
 			<View style={styles.loadingContainer}>
@@ -35,10 +40,10 @@ const Profile = () => {
 	}
 
 	console.log("[Profile] Rendering with profile:", {
-		displayName: profile.displayName,
-		email: profile.email,
-		statsLevel: profile.stats?.level,
-		statsPoints: profile.stats?.totalPoints
+		displayName: profileWithLiveStats.displayName,
+		email: profileWithLiveStats.email,
+		statsLevel: profileWithLiveStats.stats?.level,
+		statsPoints: profileWithLiveStats.stats?.totalPoints
 	});
 
 	return (
@@ -63,7 +68,7 @@ const Profile = () => {
 						
 						{/* Points Badge */}
 						<View style={styles.pointsBadge}>
-							<Text style={styles.pointsValue}>{profile.stats?.availablePoints || 0}</Text>
+							<Text style={styles.pointsValue}>{profileWithLiveStats.stats?.availablePoints || 0}</Text>
 							<Text style={styles.pointsLabel}>PTS</Text>
 						</View>
 					</View>
@@ -74,18 +79,18 @@ const Profile = () => {
 
 					{/* User Info & Points Combined */}
 					<View style={styles.transparentCard}>
-						<ProfileHeader profile={profile} />
-						<PointsBanner profile={profile} />
+						<ProfileHeader profile={profileWithLiveStats} />
+						<PointsBanner profile={profileWithLiveStats} />
 					</View>
 					
 					{/* Stats Section */}
 					<View style={styles.transparentCard}>
-						<ProfileStats profile={profile} />
+						<ProfileStats profile={profileWithLiveStats} />
 					</View>
 					
 					{/* Settings Section */}
 					<View style={styles.transparentCard}>
-						<ProfileSettings profile={profile} onProfileUpdated={refreshProfile} />
+						<ProfileSettings profile={profileWithLiveStats} onProfileUpdated={refreshProfile} />
 					</View>
 				</ScrollView>
 			</SafeAreaView>

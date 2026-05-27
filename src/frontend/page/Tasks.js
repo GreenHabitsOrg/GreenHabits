@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { StatusBar, View } from 'react-native';
 import { Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,11 +10,6 @@ import styles from '../components/Tasks/Styles/TasksPageStyles';
 
 export default function Tasks() {
   const scrollY = new Animated.Value(0);
-  const [refreshKey, setRefreshKey] = useState(0);
-
-  const handleTaskCompleted = () => {
-    setRefreshKey(prev => prev + 1);
-  };
 
   return (
     <View style={styles.mainContainer}>
@@ -34,9 +29,9 @@ export default function Tasks() {
           )}
           scrollEventThrottle={16}
         >
-          <TasksHeader key={refreshKey} />
+          <TasksHeader />
           <RedeemButton />
-          <TasksList onTaskCompleted={handleTaskCompleted} />
+          <TasksList />
           <View style={styles.bottomSpacer} />
         </Animated.ScrollView>
       </SafeAreaView>

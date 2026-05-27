@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { auth } from "../../../firebase_config/firebase";
 import { userService } from "../../../api/User/userService";
+import { useStatsContext } from "../../../context/StatsContext";
 
 
 export default function useRedeemState() {
@@ -17,31 +18,42 @@ export default function useRedeemState() {
   const [activeReview, setActiveReview] = useState(null);
   const [newRating, setNewRating] = useState(0);
   const [newComment, setNewComment] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [claimsLoading, setClaimsLoading] = useState(true);
+  const { stats, loading: statsLoading } = useStatsContext();
 
-  // Încarcă punctele user-ului din Firestore
   useEffect(() => {
-    const loadUserPoints = async () => {
+    if (stats) {
+      setUserPoints(stats.availablePoints || 0);
+      return;
+    }
+
+    if (!statsLoading) {
+      setUserPoints(0);
+    }
+  }, [stats, statsLoading]);
+
+  // Încarcă doar claims-urile user-ului din Firestore
+  useEffect(() => {
+    const loadClaims = async () => {
       const user = auth.currentUser;
       if (!user) {
-        setLoading(false);
+        setClaimsLoading(false);
         return;
       }
 
       try {
         const profile = await userService.getUserProfile(user.uid);
         if (profile) {
-          setUserPoints(profile.stats?.availablePoints || 0);
           setClaims(profile.rewardsRedeemed || []);
         }
       } catch (error) {
-        console.error("Error loading user points:", error);
+        console.error("Error loading user claims:", error);
       } finally {
-        setLoading(false);
+        setClaimsLoading(false);
       }
     };
 
-    loadUserPoints();
+    loadClaims();
   }, []);
 
   // --- FUNCȚIA FIXATĂ PENTRU ERORI FIREBASE ---
@@ -173,7 +185,7 @@ export default function useRedeemState() {
     setNewRating,
     newComment,
     setNewComment,
-    loading,
+    loading: claimsLoading || statsLoading,
 
     claimReward,
     closePopup,
