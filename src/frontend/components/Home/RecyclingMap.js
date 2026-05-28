@@ -16,8 +16,8 @@ import styles from './Styles/RecyclingMapStyles';
 import { SAMPLE_LOCATIONS } from './locations';
 
 const DEFAULT_CENTER = { lat: 48.8566, lng: 2.3522 };
-const DEFAULT_ZOOM = 5;
-const USER_ZOOM = 5;
+const DEFAULT_ZOOM = 15;
+const USER_ZOOM = 15;
 const MIN_ZOOM = 5;
 
 const MATERIAL_FILTERS = [
@@ -73,10 +73,13 @@ const RecyclingMap = () => {
   const [fallbackNotice, setFallbackNotice] = useState(false);
   const [previewReady, setPreviewReady] = useState(false);
   const [fullReady, setFullReady] = useState(false);
+  const [isFollowingUser, setIsFollowingUser] = useState(true);
+  const [mapResetToken, setMapResetToken] = useState(0);
 
   const previewWebViewRef = useRef(null);
   const fullWebViewRef = useRef(null);
   const locationWatchRef = useRef(null);
+  const followUserRef = useRef(true);
 
   // ── Leaflet map HTML ───────────────────────────────────────────────────────
   const leafletHTML = useMemo(() => `
@@ -350,6 +353,17 @@ const RecyclingMap = () => {
           if (data.userLocation) setUserLocation(data.userLocation);
         }
 
+        function notifyUserInteraction() {
+          if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'user-interaction' }));
+          }
+        }
+
+        map.on('dragstart', notifyUserInteraction);
+        map.on('zoomstart', function(e) {
+          if (e && e.originalEvent) notifyUserInteraction();
+        });
+
         document.addEventListener('message', handleMessage);
         window.addEventListener('message', handleMessage);
       </script>
@@ -394,7 +408,7 @@ const RecyclingMap = () => {
   const prevCenterKeyRef = useRef('');
 
   const mapData = useMemo(() => {
-    const centerKey = `${center.lat},${center.lng},${clampedMapZoom}`;
+    const centerKey = `${center.lat},${center.lng},${clampedMapZoom},${mapResetToken}`;
     const moveMap = centerKey !== prevCenterKeyRef.current;
     // Update the ref synchronously – safe inside useMemo for tracking purposes.
     prevCenterKeyRef.current = centerKey;
@@ -407,9 +421,20 @@ const RecyclingMap = () => {
       userLocation,
       fitToMarkers: shouldFitBounds,
     };
-  }, [center, clampedMapZoom, pointsWithMarkers, shouldFitBounds, userLocation]);
+  }, [center, clampedMapZoom, mapResetToken, pointsWithMarkers, shouldFitBounds, userLocation]);
 
   const mapPayload = useMemo(() => JSON.stringify(mapData), [mapData]);
+
+  const postUserLocation = (location) => {
+    if (!location) return;
+    const payload = JSON.stringify({ userLocation: location });
+    if (previewWebViewRef.current) {
+      previewWebViewRef.current.postMessage(payload);
+    }
+    if (fullWebViewRef.current) {
+      fullWebViewRef.current.postMessage(payload);
+    }
+  };
 
   const sendMapData = () => {
     if (previewReady && previewWebViewRef.current) {
@@ -423,6 +448,10 @@ const RecyclingMap = () => {
   useEffect(() => {
     sendMapData();
   }, [mapPayload, previewReady, fullReady]);
+
+  useEffect(() => {
+    followUserRef.current = isFollowingUser;
+  }, [isFollowingUser]);
 
   // ── Location + data fetch ──────────────────────────────────────────────────
   useEffect(() => {
@@ -440,15 +469,20 @@ const RecyclingMap = () => {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status === 'granted') {
           const currentLocation = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
+            accuracy: Location.Accuracy.High,
           });
           nextCenter = {
             lat: currentLocation.coords.latitude,
             lng: currentLocation.coords.longitude,
           };
           setUserLocation(nextCenter);
+          postUserLocation(nextCenter);
           locationWatchRef.current = await Location.watchPositionAsync(
-            { accuracy: Location.Accuracy.Balanced, distanceInterval: 25 },
+            {
+              accuracy: Location.Accuracy.High,
+              distanceInterval: 5,
+              timeInterval: 3000,
+            },
             (position) => {
               if (!isActive) return;
               const loc = {
@@ -456,7 +490,8 @@ const RecyclingMap = () => {
                 lng: position.coords.longitude,
               };
               setUserLocation(loc);
-              setCenter(loc);
+              postUserLocation(loc);
+              if (followUserRef.current) setCenter(loc);
             }
           );
         }
@@ -502,6 +537,38 @@ const RecyclingMap = () => {
         ? current.filter((id) => id !== materialId)
         : [...current, materialId]
     );
+  };
+
+  const resetMap = () => {
+    const nextCenter = userLocation || DEFAULT_CENTER;
+    followUserRef.current = true;
+    setIsFollowingUser(true);
+    setMapResetToken((value) => value + 1);
+    setCenter(nextCenter);
+    if (fullReady && fullWebViewRef.current) {
+      const resetPayload = JSON.stringify({
+        ...mapData,
+        moveMap: true,
+        center: nextCenter,
+        zoom: clampedMapZoom,
+      });
+      fullWebViewRef.current.postMessage(resetPayload);
+    }
+  };
+
+  const handleWebViewMessage = (event) => {
+    const raw = event?.nativeEvent?.data;
+    if (!raw) return;
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (_) {
+      return;
+    }
+    if (data?.type === 'user-interaction') {
+      followUserRef.current = false;
+      setIsFollowingUser(false);
+    }
   };
 
   const showingSamples = !loading && !error && points.length === 0;
@@ -668,13 +735,19 @@ const RecyclingMap = () => {
           </ScrollView>
 
           {/* Full map */}
-          <WebView
-            ref={fullWebViewRef}
-            source={{ html: leafletHTML }}
-            style={styles.fullMap}
-            onLoadEnd={handleFullLoadEnd}
-            onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
-          />
+          <View style={styles.fullMapWrapper}>
+            <WebView
+              ref={fullWebViewRef}
+              source={{ html: leafletHTML }}
+              style={styles.fullMap}
+              onLoadEnd={handleFullLoadEnd}
+              onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
+              onMessage={handleWebViewMessage}
+            />
+            <TouchableOpacity style={styles.resetButton} onPress={resetMap}>
+              <Text style={styles.resetButtonText}>Reset</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </Modal>
     </View>

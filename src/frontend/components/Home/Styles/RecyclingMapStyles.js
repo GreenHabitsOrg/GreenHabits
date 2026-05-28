@@ -321,8 +321,35 @@ const styles = StyleSheet.create({
   },
 
   // ── Full map ──────────────────────────────────────────────────────────────
+  fullMapWrapper: {
+    flex: 1,
+    position: 'relative',
+  },
   fullMap: {
     flex: 1,
+  },
+  resetButton: {
+    position: 'absolute',
+    left: 50,
+    top: 11,
+    backgroundColor: BRAND_GREEN,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 18,
+    elevation: 6,
+    zIndex: 6,
+    shadowColor: BRAND_GREEN_DEEP,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  resetButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
 });
 
