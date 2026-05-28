@@ -16,9 +16,9 @@ import styles from './Styles/RecyclingMapStyles';
 import { SAMPLE_LOCATIONS } from './locations';
 
 const DEFAULT_CENTER = { lat: 48.8566, lng: 2.3522 };
-const DEFAULT_ZOOM = 13;
-const USER_ZOOM = 13;
-const MIN_ZOOM = 13;
+const DEFAULT_ZOOM = 5;
+const USER_ZOOM = 5;
+const MIN_ZOOM = 5;
 
 const MATERIAL_FILTERS = [
   { id: 'glass',       label: 'Glass',       emoji: '🍶' },
@@ -378,7 +378,7 @@ const RecyclingMap = () => {
       ? DEFAULT_ZOOM
       : USER_ZOOM;
   const clampedMapZoom = Math.max(MIN_ZOOM, mapZoom);
-  const shouldFitBounds = !loading && points.length === 0;
+  const shouldFitBounds = !loading && points.length === 0 && !userLocation;
 
   const pointsWithMarkers = useMemo(() => {
     const preferredOrder =
@@ -393,12 +393,12 @@ const RecyclingMap = () => {
   // Track the last center+zoom we sent so filter changes don't reset the viewport.
   const prevCenterKeyRef = useRef('');
 
-  const mapPayload = useMemo(() => {
+  const mapData = useMemo(() => {
     const centerKey = `${center.lat},${center.lng},${clampedMapZoom}`;
     const moveMap = centerKey !== prevCenterKeyRef.current;
     // Update the ref synchronously – safe inside useMemo for tracking purposes.
     prevCenterKeyRef.current = centerKey;
-    return JSON.stringify({
+    return {
       type: 'update',
       moveMap,
       center,
@@ -406,8 +406,10 @@ const RecyclingMap = () => {
       points: pointsWithMarkers,
       userLocation,
       fitToMarkers: shouldFitBounds,
-    });
+    };
   }, [center, clampedMapZoom, pointsWithMarkers, shouldFitBounds, userLocation]);
+
+  const mapPayload = useMemo(() => JSON.stringify(mapData), [mapData]);
 
   const sendMapData = () => {
     if (previewReady && previewWebViewRef.current) {
@@ -519,7 +521,10 @@ const RecyclingMap = () => {
   };
   const handleFullLoadEnd = () => {
     setFullReady(true);
-    if (fullWebViewRef.current) fullWebViewRef.current.postMessage(mapPayload);
+    if (fullWebViewRef.current) {
+      const forcedPayload = JSON.stringify({ ...mapData, moveMap: true });
+      fullWebViewRef.current.postMessage(forcedPayload);
+    }
   };
 
   const handleShouldStartLoadWithRequest = (request) => {
