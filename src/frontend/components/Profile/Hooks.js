@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { auth } from "../../../firebase_config/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { userService } from "../../../api/User/userService";
@@ -8,6 +8,7 @@ export const useProfile = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const hasLoadedOnce = useRef(false);
 
   const refreshProfile = () => {
     console.log("[useProfile] Manual refresh triggered");
@@ -24,10 +25,13 @@ export const useProfile = () => {
         if (!isMounted) return;
         setProfile(null);
         setLoading(false);
+        hasLoadedOnce.current = true;
         return;
       }
 
-      setLoading(true);
+      if (!hasLoadedOnce.current) {
+        setLoading(true);
+      }
       setError(null);
 
       try {
@@ -120,8 +124,11 @@ export const useProfile = () => {
         setError(err);
       } finally {
         if (isMounted) {
-          setLoading(false);
-          console.log("[useProfile] finished load (loading=false)");
+            if (!hasLoadedOnce.current) {
+              setLoading(false);
+              hasLoadedOnce.current = true;
+              console.log("[useProfile] finished load (loading=false)");
+            }
         }
       }
     };
@@ -130,12 +137,16 @@ export const useProfile = () => {
       console.error("[useProfile] onAuthStateChanged error:", err);
       setError(err);
       setLoading(false);
+        hasLoadedOnce.current = true;
     });
 
     // safety timeout in case onAuthStateChanged never fires
     const t = setTimeout(() => {
       console.warn("[useProfile] timeout reached, forcing loading=false");
-      if (isMounted) setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+          hasLoadedOnce.current = true;
+        }
     }, 10000);
 
     return () => {
