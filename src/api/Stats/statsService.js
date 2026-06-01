@@ -1,6 +1,44 @@
 import { collection, addDoc, query, where, orderBy, getDocs, doc, getDoc } from 'firebase/firestore';
 import { db } from '../../firebase_config/firebase';
 
+const parseNumber = (value) => {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === 'string') {
+    const parsed = Number.parseFloat(value.replace(/,/g, '.'));
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  return null;
+};
+
+const getCo2Value = (completion, taskData) => {
+  const completionCo2 = parseNumber(
+    completion?.co2SavedKg ?? completion?.co2_saved ?? completion?.co2Saved ?? completion?.co2
+  );
+  if (completionCo2 !== null) {
+    return completionCo2;
+  }
+
+  const taskCo2 = parseNumber(
+    taskData?.co2 ?? taskData?.co2SavedKg ?? taskData?.co2_saved ?? taskData?.co2Saved
+  );
+  return taskCo2 !== null ? taskCo2 : 0;
+};
+
+const formatDateKey = (date) => {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 /**
  * Stats Service - API pentru gestionarea statisticilor
  * 
@@ -88,6 +126,7 @@ export const statsService = {
         const taskData = tasksData[completion.taskId];
         
         if (taskData) {
+          const co2Value = getCo2Value(completion, taskData);
           completionsWithTaskData.push({
             id: doc.id,
             taskId: completion.taskId,
@@ -97,7 +136,7 @@ export const statsService = {
             title: taskData.title,
             category: taskData.category,
             points: taskData.points || 0,
-            co2: taskData.co2 || 0,
+            co2: co2Value,
             emoji: taskData.emoji,
             description: taskData.description
           });
@@ -168,6 +207,7 @@ export const statsService = {
         const taskData = tasksData[completion.taskId];
         
         if (taskData) {
+          const co2Value = getCo2Value(completion, taskData);
           completionsWithTaskData.push({
             id: doc.id,
             taskId: completion.taskId,
@@ -177,7 +217,7 @@ export const statsService = {
             title: taskData.title,
             category: taskData.category,
             points: taskData.points || 0,
-            co2: taskData.co2 || 0
+            co2: co2Value
           });
         }
       });
@@ -206,23 +246,44 @@ export const statsService = {
       const startDate = `${year}-${String(month + 1).padStart(2, '0')}-01`;
       const lastDay = new Date(year, month + 1, 0).getDate();
       const endDate = `${year}-${String(month + 1).padStart(2, '0')}-${lastDay}`;
+      const startDateTime = new Date(year, month, 1, 0, 0, 0, 0);
+      const endDateTime = new Date(year, month, lastDay, 23, 59, 59, 999);
       
       // Preia doar completările (fără să facem fetch la task data)
       const completionsRef = collection(db, 'users', userId, 'taskCompletions');
-      const q = query(
+      const dateQuery = query(
         completionsRef,
         where('date', '>=', startDate),
         where('date', '<=', endDate)
       );
+      const completedAtQuery = query(
+        completionsRef,
+        where('completedAt', '>=', startDateTime),
+        where('completedAt', '<=', endDateTime),
+        orderBy('completedAt', 'asc')
+      );
       
-      const snapshot = await getDocs(q);
+      const [dateSnapshot, completedAtSnapshot] = await Promise.all([
+        getDocs(dateQuery),
+        getDocs(completedAtQuery)
+      ]);
       
       // Creează obiect cu zilele unice
       const marked = {};
-      snapshot.forEach((doc) => {
+
+      dateSnapshot.forEach((doc) => {
         const date = doc.data().date;
-        if (date) {
+        if (typeof date === 'string' && date.trim()) {
           marked[date] = true;
+        }
+      });
+
+      completedAtSnapshot.forEach((doc) => {
+        const data = doc.data();
+        const completedAt = data?.completedAt?.toDate ? data.completedAt.toDate() : data?.completedAt;
+        const dateKey = formatDateKey(completedAt instanceof Date ? completedAt : null);
+        if (dateKey) {
+          marked[dateKey] = true;
         }
       });
       
