@@ -225,14 +225,14 @@ const Leaderboard = () => {
                     {userData.username}
                   </Text>
                   <View style={styles.statsRow}>
-                    <Text style={styles.statsText}>
-                      {userData.tasks} task{userData.tasks !== 1 ? 's' : ''} •
+                    <Text style={styles.statsChip}>
+                      ✅ {userData.tasks} Validated Tasks
                     </Text>
-                    <Text style={styles.statsText}>
-                      {userData.points} pts •
+                    <Text style={styles.statsChip}>
+                      ⭐ {userData.points} EcoPoints
                     </Text>
-                    <Text style={styles.statsText}>
-                      {userData.currentStreak} streak
+                    <Text style={styles.statsChip}>
+                      🔥 {userData.currentStreak} Streak
                     </Text>
                   </View>
                 </View>
@@ -256,7 +256,7 @@ const Leaderboard = () => {
                       styles.pointsLabel,
                       isTopThree && styles.topThreePointsLabel
                     ]}>
-                      kg CO2
+                      CO₂ Saved (kg)
                     </Text>
                   </LinearGradient>
                 </View>

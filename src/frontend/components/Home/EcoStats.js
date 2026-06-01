@@ -51,7 +51,7 @@ const EcoStats = () => {
                 <Text style={styles.iconText}>⭐</Text>
               </View>
               <Text style={styles.statValue}>{formatNumber(stats?.availablePoints || 0)}</Text>
-              <Text style={styles.statLabel}>Eco Points</Text>
+              <Text style={styles.statLabel}>EcoPoints</Text>
             </LinearGradient>
           </View>
 
@@ -67,7 +67,7 @@ const EcoStats = () => {
                 <Text style={styles.iconText}>✓</Text>
               </View>
               <Text style={styles.statValue}>{stats?.completedHabits || 0}</Text>
-              <Text style={styles.statLabel}>Tasks Completed</Text>
+              <Text style={styles.statLabel}>Validated Tasks</Text>
             </LinearGradient>
           </View>
         </View>
@@ -85,8 +85,8 @@ const EcoStats = () => {
                 <Text style={styles.iconTextLarge}>🌍</Text>
               </View>
               <View style={styles.wideTextContainer}>
-                <Text style={styles.statValueLarge}>{stats?.carbonSaved?.toFixed(2) || '0.00'} kg</Text>
-                <Text style={styles.statLabelLarge}>CO₂ Emissions Saved</Text>
+                <Text style={styles.statValueLarge}>{stats?.carbonSaved?.toFixed(2) || '0.00'}</Text>
+                <Text style={styles.statLabelLarge}>CO₂ Saved (kg)</Text>
               </View>
             </View>
           </LinearGradient>

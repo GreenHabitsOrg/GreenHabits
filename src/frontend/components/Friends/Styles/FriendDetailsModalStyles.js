@@ -89,15 +89,15 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: colors.bigbox,
     borderWidth: 1,
-    borderColor: 'rgba(37, 89, 56, 0.12)',
+    borderColor: 'rgba(37, 89, 56, 0.15)',
   },
   statCardAlt: {
-    backgroundColor: colors.beige,
-    borderColor: 'rgba(179, 146, 131, 0.4)',
+    backgroundColor: colors.bigbox,
+    borderColor: 'rgba(37, 89, 56, 0.15)',
   },
   statCardAlt2: {
-    backgroundColor: colors.smallbox,
-    borderColor: 'rgba(37, 89, 56, 0.18)',
+    backgroundColor: colors.bigbox,
+    borderColor: 'rgba(37, 89, 56, 0.15)',
   },
   statLabel: {
     fontSize: 10,

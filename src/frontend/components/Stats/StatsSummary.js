@@ -15,7 +15,7 @@ const StatsSummary = ({ total = '0.00', selectedDate = null, viewMode = 'monthly
           </View>
           
           <Text style={styles.label}>
-            {viewMode === 'daily' ? "Today's CO₂ Saved" : 'Total CO₂ Saved'}
+            {viewMode === 'daily' ? "Today's CO₂ Saved (kg)" : 'CO₂ Saved (kg)'}
           </Text>
           
           <View style={styles.valueContainer}>
@@ -30,7 +30,7 @@ const StatsSummary = ({ total = '0.00', selectedDate = null, viewMode = 'monthly
                 <View style={styles.metricItem}>
                   <Text style={styles.metricIcon}>✅</Text>
                   <Text style={styles.metricValue}>{totalTasks}</Text>
-                  <Text style={styles.metricLabel}>Total Tasks</Text>
+                  <Text style={styles.metricLabel}>Validated Tasks</Text>
                 </View>
                 
                 <View style={styles.metricDivider} />
@@ -38,7 +38,7 @@ const StatsSummary = ({ total = '0.00', selectedDate = null, viewMode = 'monthly
                 <View style={styles.metricItem}>
                   <Text style={styles.metricIcon}>🔥</Text>
                   <Text style={styles.metricValue}>{currentStreak}</Text>
-                  <Text style={styles.metricLabel}>Current Streak</Text>
+                  <Text style={styles.metricLabel}>Streak</Text>
                 </View>
                 
                 <View style={styles.metricDivider} />
