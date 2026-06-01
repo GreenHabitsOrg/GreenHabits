@@ -11,6 +11,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Keyboard,
+  InteractionManager,
 } from "react-native";
 import { userService } from "../../../api/User/userService";
 import * as ImagePicker from "expo-image-picker";
@@ -28,6 +30,13 @@ const EditProfileModal = ({ visible, onClose, profile, onProfileUpdated }) => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPasswordSection, setShowPasswordSection] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const closeModal = () => {
+    Keyboard.dismiss();
+    InteractionManager.runAfterInteractions(() => {
+      onClose();
+    });
+  };
 
   const pickImage = async () => {
     try {
@@ -133,7 +142,7 @@ const EditProfileModal = ({ visible, onClose, profile, onProfileUpdated }) => {
           text: "OK",
           onPress: () => {
             onProfileUpdated();
-            onClose();
+            closeModal();
           },
         },
       ]);
@@ -167,14 +176,17 @@ const EditProfileModal = ({ visible, onClose, profile, onProfileUpdated }) => {
       visible={visible}
       animationType="slide"
       transparent={true}
-      onRequestClose={onClose}
+      onRequestClose={closeModal}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.modalOverlay}
       >
         <View style={styles.modalContainer}>
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             <Text style={styles.modalTitle}>Edit Profile</Text>
 
             <View style={styles.inputGroup}>
@@ -300,7 +312,7 @@ const EditProfileModal = ({ visible, onClose, profile, onProfileUpdated }) => {
             <View style={styles.buttonContainer}>
               <TouchableOpacity
                 style={[styles.button, styles.cancelButton]}
-                onPress={onClose}
+                onPress={closeModal}
                 disabled={loading}
               >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
