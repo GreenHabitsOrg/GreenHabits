@@ -48,7 +48,8 @@ const FriendsLeaderboard = ({ friends }) => {
         points: toNumber(friend.stats?.totalPoints),
         tasks: toNumber(friend.stats?.completedHabits),
         carbonSaved: toNumber(friend.stats?.carbonSaved),
-        stats: friend.stats || {}
+        streak: toNumber(friend.stats?.currentStreak),
+        stats: friend.stats || {},
       }));
 
     if (currentUserId) {
@@ -58,7 +59,8 @@ const FriendsLeaderboard = ({ friends }) => {
         points: toNumber(myStats?.totalPoints),
         tasks: toNumber(myStats?.completedHabits),
         carbonSaved: toNumber(myStats?.carbonSaved),
-        stats: myStats || {}
+        streak: toNumber(myStats?.currentStreak),
+        stats: myStats || {},
       });
     }
 
@@ -74,14 +76,12 @@ const FriendsLeaderboard = ({ friends }) => {
     });
 
   const calculateRank = (myStats) => {
-    // Folosește funcția centralizată pentru a obține toți userii
     const allUsers = getAllUsers(friends, myStats);
     const sorted = sortUsers(allUsers);
     const myPosition = sorted.findIndex((u) => u.id === auth.currentUser?.uid);
     setUserRank(myPosition >= 0 ? myPosition + 1 : null);
   };
 
-  // Obține top 3 useri (include prieteni + current user)
   const getTopUsers = () => {
     const allUsers = getAllUsers(friends, currentUserStats);
     const sorted = sortUsers(allUsers);
@@ -90,17 +90,20 @@ const FriendsLeaderboard = ({ friends }) => {
 
   const topUsers = getTopUsers();
 
-  const podiumUsers = topUsers.length >=2 ? [
-    {... topUsers[1], originalRank : 1},
-    {... topUsers[0], originalRank : 0},
-    topUsers[2] ? {... topUsers[2], originalRank : 2} : null
-  ].filter(Boolean)
-  : topUsers.map((user, index)=> ({...user, originalRank: index}));
+  // Aranjament vizual: stânga=2nd, centru=1st, dreapta=3rd
+  const podiumUsers =
+    topUsers.length >= 2
+      ? [
+          { ...topUsers[1], originalRank: 1 },
+          { ...topUsers[0], originalRank: 0 },
+          topUsers[2] ? { ...topUsers[2], originalRank: 2 } : null,
+        ].filter(Boolean)
+      : topUsers.map((user, index) => ({ ...user, originalRank: index }));
 
-  const getMedalEmoji = (index) => {
-    if (index === 0) return '🥇';
-    if (index === 1) return '🥈';
-    if (index === 2) return '🥉';
+  const getMedalEmoji = (rank) => {
+    if (rank === 0) return '🥇';
+    if (rank === 1) return '🥈';
+    if (rank === 2) return '🥉';
     return '🏅';
   };
 
@@ -111,50 +114,74 @@ const FriendsLeaderboard = ({ friends }) => {
     return 'th';
   };
 
+  // Înălțimi podium: loc 1 cel mai înalt
+  const getPodiumHeight = (rank) => {
+    if (rank === 0) return 250;  // loc 1
+    if (rank === 1) return 220;  // loc 2
+    return 190;                  // loc 3
+  };
+
   return (
     <View style={styles.card}>
       <Text style={styles.title}>Top Eco-Warriors</Text>
-      <Text style={styles.subtitle}>Ranked by CO2 saved</Text>
-      
+      <Text style={styles.subtitle}>Ranked by CO₂ Saved (kg)</Text>
+
       {topUsers.length > 0 ? (
         <>
           <View style={styles.podiumContainer}>
-            {podiumUsers.map((user, index) => {
-              // Verifică dacă user-ul este current user
+            {podiumUsers.map((user) => {
               const isCurrentUser = user.id === auth.currentUser?.uid;
-              const rank = user.originalRank; // Rank-ul real pentru culori și medalii
-              
-              // Înălțimi diferite pentru efect olimpic (1st cel mai înalt)
-              const podiumHeight = rank === 0 ? 200 : rank === 1 ? 165 : 140;
-              
+              const rank = user.originalRank;
+              const podiumHeight = getPodiumHeight(rank);
+
+              const gradientColors =
+                rank === 0
+                  ? ['#FFD700', '#F59E0B']
+                  : rank === 1
+                  ? ['#CBD5E1', '#94A3B8']
+                  : ['#D97706', '#92400E'];
+
               return (
-                <View 
-                  key={user.id} 
-                  style={[
-                    styles.podiumItem,
-                    getPodiumItemOffsetStyle(rank)
-                  ]}
+                <View
+                  key={user.id}
+                  style={[styles.podiumItem, getPodiumItemOffsetStyle(rank)]}
                 >
                   <LinearGradient
-                    colors={
-                      rank === 0 
-                        ? ['#FFD700', '#FFA500'] 
-                        : rank === 1 
-                        ? ['#C0C0C0', '#A9A9A9'] 
-                        : ['#CD7F32', '#8B4513']
-                    }
+                    colors={gradientColors}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0.5, y: 1 }}
                     style={[styles.podiumCard, getPodiumCardHeightStyle(podiumHeight)]}
                   >
+                    {/* Medal + rank number */}
                     <Text style={styles.podiumMedal}>{getMedalEmoji(rank)}</Text>
-                    <Text style={styles.podiumName}>
-                      {isCurrentUser ? '👤 You' : user.username}
+
+                    {/* Username */}
+                    <Text style={styles.podiumName} numberOfLines={2} adjustsFontSizeToFit>
+                      {isCurrentUser ? 'You' : user.username}
                     </Text>
-                    <Text style={styles.podiumCo2}>
-                      {formatCO2(user.carbonSaved)} kg CO2
+
+                    {/* Separator */}
+                    <View style={styles.separator} />
+
+                    {/* CO₂ value */}
+                    <Text style={styles.podiumCo2} adjustsFontSizeToFit numberOfLines={1}>
+                      {formatCO2(user.carbonSaved)}
                     </Text>
-                    <Text style={styles.podiumMeta}>
-                      {user.tasks} tasks • {user.points} pts
+                    <Text style={styles.podiumCo2Label}>CO₂ Saved (kg)</Text>
+
+                    {/* Separator */}
+                    <View style={styles.separator} />
+
+                    {/* Tasks + EcoPoints */}
+                    <Text style={styles.podiumMetaLine} numberOfLines={1} adjustsFontSizeToFit>
+                      {user.tasks}
                     </Text>
+                    <Text style={styles.podiumMetaSubLabel}>Validated Tasks</Text>
+
+                    <Text style={styles.podiumMetaLine} numberOfLines={1} adjustsFontSizeToFit>
+                      {user.points}
+                    </Text>
+                    <Text style={styles.podiumMetaSubLabel}>EcoPoints</Text>
                   </LinearGradient>
                 </View>
               );
@@ -164,14 +191,16 @@ const FriendsLeaderboard = ({ friends }) => {
           {userRank && (
             <View style={styles.yourPosition}>
               <Text style={styles.positionText}>
-                Your rank: {' '}
+                Your rank:{' '}
                 <Text style={styles.positionRank}>
-                  {userRank}{getRankSuffix(userRank)}
+                  {userRank}
+                  {getRankSuffix(userRank)}
                 </Text>
               </Text>
               {currentUserStats && (
                 <Text style={styles.positionSubtext}>
-                  {formatCO2(currentUserStats?.carbonSaved)} kg CO2 • {toNumber(currentUserStats?.completedHabits)} tasks
+                  CO₂ Saved: {formatCO2(currentUserStats?.carbonSaved)} kg •{' '}
+                  Validated Tasks: {toNumber(currentUserStats?.completedHabits)}
                 </Text>
               )}
             </View>

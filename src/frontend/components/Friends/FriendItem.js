@@ -37,17 +37,15 @@ const FriendItem = ({ rank, username, photoURL, tasks, points, streak, co2Value,
         <View style={styles.friendInfo}>
           <Text style={styles.username}>{username}</Text>
           <View style={styles.statsRow}>
-            <Text style={styles.statsText}>Tasks {tasks}</Text>
-            <Text style={styles.statsDivider}>•</Text>
-            <Text style={styles.statsText}>Points {points}</Text>
-            <Text style={styles.statsDivider}>•</Text>
-            <Text style={styles.statsText}>Streak {streak}d</Text>
+            <Text style={styles.statsText}>✅ {tasks} Validated Tasks</Text>
+            <Text style={styles.statsText}>⭐ {points} EcoPoints</Text>
+            <Text style={styles.statsText}>🔥 {streak}d Streak</Text>
           </View>
         </View>
 
         <View style={styles.co2Badge}>
           <Text style={styles.co2Value}>{co2Display}</Text>
-          <Text style={styles.co2Label}>kg CO2</Text>
+          <Text style={styles.co2Label}>CO₂ (kg)</Text>
         </View>
 
         <Text style={styles.chevron}>›</Text>

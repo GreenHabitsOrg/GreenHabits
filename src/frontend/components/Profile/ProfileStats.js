@@ -23,25 +23,25 @@ const ProfileStats = ({ profile }) => {
         <Stat
           icon="✓"
           value={stats.completedHabits || 0}
-          label="Habits"
+          label="Validated Tasks"
           color="#1f5c3b"
         />
         <Stat
           icon="🔥"
           value={stats.currentStreak || 0}
-          label="Day Streak"
+          label="Streak"
           color="#ff6b35"
         />
         <Stat
-          icon="🎁"
-          value={profile.totalRewardsRedeemed || 0}
-          label="Rewards"
+          icon="⭐"
+          value={stats.totalPoints || 0}
+          label="EcoPoints"
           color="#B39283"
         />
         <Stat
           icon="🌱"
           value={stats.carbonSaved || 0}
-          label="CO₂ Saved"
+          label="CO₂ Saved (kg)"
           color="#2d7a52"
           decimals={2}
         />

@@ -128,7 +128,7 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend }) => {
                       tasks,
                       points,
                       streak,
-                      co2
+                      co2: co2Value.toFixed(2),
                     })
                   }
                 />

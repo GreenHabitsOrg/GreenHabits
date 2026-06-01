@@ -163,15 +163,21 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
   },
   statsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
+    flexDirection: 'column',
+    marginTop: 2,
+    gap: 1,
   },
   statsText: {
     color: '#757575',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '500',
     marginRight: 4,
+  },
+  statsChip: {
+    color: '#5a7a66',
+    fontSize: 11,
+    fontWeight: '600',
+    lineHeight: 16,
   },
   pointsBadge: {
     minWidth: 86,
@@ -196,10 +202,11 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   pointsLabel: {
-    fontSize: 10,
+    fontSize: 9,
     color: '#255938',
     fontWeight: '600',
     marginTop: -1,
+    textAlign: 'center',
   },
   topThreePointsLabel: {
     color: '#FFFFFF',

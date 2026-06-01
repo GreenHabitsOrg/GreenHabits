@@ -59,19 +59,19 @@ const FriendDetailsModal = ({ visible, friend, onClose, onRemoveFriend }) => {
 
               <View style={styles.statsGrid}>
                 <View style={styles.statCard}>
-                  <Text style={styles.statLabel}>CO2 SAVED (KG)</Text>
-                  <Text style={styles.statValue}>{friend.co2 ?? '0.00 kg'}</Text>
+                  <Text style={styles.statLabel}>CO₂ Saved (kg)</Text>
+                  <Text style={styles.statValue}>{friend.co2 ?? '0.00'}</Text>
                 </View>
                 <View style={[styles.statCard, styles.statCardAlt]}>
-                  <Text style={styles.statLabel}>TOTAL POINTS</Text>
+                  <Text style={styles.statLabel}>EcoPoints</Text>
                   <Text style={styles.statValue}>{friend.points ?? 0}</Text>
                 </View>
                 <View style={[styles.statCard, styles.statCardAlt2]}>
-                  <Text style={styles.statLabel}>CURRENT STREAK</Text>
+                  <Text style={styles.statLabel}>Streak</Text>
                   <Text style={styles.statValue}>{friend.streak ?? 0}</Text>
                 </View>
                 <View style={styles.statCard}>
-                  <Text style={styles.statLabel}>TASKS COMPLETED</Text>
+                  <Text style={styles.statLabel}>Validated Tasks</Text>
                   <Text style={styles.statValue}>{friend.tasks ?? 0}</Text>
                 </View>
               </View>
