@@ -12,6 +12,13 @@ const FriendsLeaderboard = ({ friends }) => {
   const [currentUserStats, setCurrentUserStats] = useState(null);
   const [userRank, setUserRank] = useState(null);
 
+  const toNumber = (value) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
+  const formatCO2 = (value) => toNumber(value).toFixed(2);
+
   useEffect(() => {
     loadCurrentUserStats();
   }, [friends]);
@@ -31,55 +38,53 @@ const FriendsLeaderboard = ({ friends }) => {
     }
   };
 
-  const getAllUsersWithPoints = (friendsList, currentUserStats) => {
-  // TODO: Creează array-ul allUsers similar cu cel din calculateRank
-  // Trebuie să returnezi un array cu TOȚI userii (prieteni + current user)
-  // Fiecare user trebuie să aibă: id, username, points, stats (obiectul complet)
-  
-  const allUsers = [
-    ...friendsList.map(f => ({
-      id: f.id,
-      username: f.username,
-      points: f.stats?.totalPoints || 0,
-      stats: f.stats || {}
-    })),{
-      id:auth.currentUser?.uid,
-      username: 'You',
-      points: currentUserStats?.totalPoints || 0,
-      stats: currentUserStats || {}
+  const getAllUsers = (friendsList, myStats) => {
+    const currentUserId = auth.currentUser?.uid;
+    const normalizedFriends = friendsList
+      .filter((friend) => friend.id !== currentUserId)
+      .map((friend) => ({
+        id: friend.id,
+        username: friend.username || 'Friend',
+        points: toNumber(friend.stats?.totalPoints),
+        tasks: toNumber(friend.stats?.completedHabits),
+        carbonSaved: toNumber(friend.stats?.carbonSaved),
+        stats: friend.stats || {}
+      }));
+
+    if (currentUserId) {
+      normalizedFriends.push({
+        id: currentUserId,
+        username: 'You',
+        points: toNumber(myStats?.totalPoints),
+        tasks: toNumber(myStats?.completedHabits),
+        carbonSaved: toNumber(myStats?.carbonSaved),
+        stats: myStats || {}
+      });
     }
-    
-  ];
-  
-  return allUsers;
-};
+
+    return normalizedFriends;
+  };
+
+  const sortUsers = (users) =>
+    [...users].sort((a, b) => {
+      if (b.carbonSaved !== a.carbonSaved) return b.carbonSaved - a.carbonSaved;
+      if (b.points !== a.points) return b.points - a.points;
+      if (b.tasks !== a.tasks) return b.tasks - a.tasks;
+      return (a.username || '').localeCompare(b.username || '');
+    });
 
   const calculateRank = (myStats) => {
     // Folosește funcția centralizată pentru a obține toți userii
-    const allUsers = getAllUsersWithPoints(friends, myStats);
-
-    // Sortează după puncte (descending)
-    const sorted = allUsers.sort((a, b) => b.points - a.points);
-
-    // Găsește poziția current user
-    const myPosition = sorted.findIndex(u => u.id === auth.currentUser?.uid);
-    setUserRank(myPosition + 1); // +1 pentru că index începe de la 0
+    const allUsers = getAllUsers(friends, myStats);
+    const sorted = sortUsers(allUsers);
+    const myPosition = sorted.findIndex((u) => u.id === auth.currentUser?.uid);
+    setUserRank(myPosition >= 0 ? myPosition + 1 : null);
   };
 
   // Obține top 3 useri (include prieteni + current user)
   const getTopUsers = () => {
-    if (!currentUserStats) {
-      // Dacă nu avem stats pentru current user, arată doar prietenii
-      return [...friends]
-        .sort((a, b) => (b.stats?.totalPoints || 0) - (a.stats?.totalPoints || 0))
-        .slice(0, 3);
-    }
-  
-    // Combină toți userii și sortează
-    const allUsers = getAllUsersWithPoints(friends, currentUserStats);
-    const sorted = allUsers.sort((a, b) => b.points - a.points);
-    
-    // Returnează top 3
+    const allUsers = getAllUsers(friends, currentUserStats);
+    const sorted = sortUsers(allUsers);
     return sorted.slice(0, 3);
   };
 
@@ -109,7 +114,7 @@ const FriendsLeaderboard = ({ friends }) => {
   return (
     <View style={styles.card}>
       <Text style={styles.title}>Top Eco-Warriors</Text>
-      <Text style={styles.subtitle}>Ranked by total points</Text>
+      <Text style={styles.subtitle}>Ranked by CO2 saved</Text>
       
       {topUsers.length > 0 ? (
         <>
@@ -120,7 +125,7 @@ const FriendsLeaderboard = ({ friends }) => {
               const rank = user.originalRank; // Rank-ul real pentru culori și medalii
               
               // Înălțimi diferite pentru efect olimpic (1st cel mai înalt)
-              const podiumHeight = rank === 0 ? 180 : rank === 1 ? 150 : 130;
+              const podiumHeight = rank === 0 ? 200 : rank === 1 ? 165 : 140;
               
               return (
                 <View 
@@ -141,14 +146,14 @@ const FriendsLeaderboard = ({ friends }) => {
                     style={[styles.podiumCard, getPodiumCardHeightStyle(podiumHeight)]}
                   >
                     <Text style={styles.podiumMedal}>{getMedalEmoji(rank)}</Text>
-                    <Text style={styles.podiumName} numberOfLines={1}>
+                    <Text style={styles.podiumName}>
                       {isCurrentUser ? '👤 You' : user.username}
                     </Text>
-                    <Text style={styles.podiumTasks}>
-                      {user.stats?.completedHabits || 0} tasks
+                    <Text style={styles.podiumCo2}>
+                      {formatCO2(user.carbonSaved)} kg CO2
                     </Text>
-                    <Text style={styles.podiumPoints}>
-                      {user.stats?.totalPoints || user.points || 0} pts
+                    <Text style={styles.podiumMeta}>
+                      {user.tasks} tasks • {user.points} pts
                     </Text>
                   </LinearGradient>
                 </View>
@@ -166,7 +171,7 @@ const FriendsLeaderboard = ({ friends }) => {
               </Text>
               {currentUserStats && (
                 <Text style={styles.positionSubtext}>
-                  {currentUserStats.totalPoints || 0} points • {currentUserStats.completedHabits || 0} tasks completed
+                  {formatCO2(currentUserStats?.carbonSaved)} kg CO2 • {toNumber(currentUserStats?.completedHabits)} tasks
                 </Text>
               )}
             </View>
