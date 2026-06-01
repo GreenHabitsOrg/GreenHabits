@@ -13,6 +13,13 @@ const Leaderboard = () => {
   const [currentUserRank, setCurrentUserRank] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const toNumber = (value) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
+  const formatCO2 = (value) => toNumber(value).toFixed(2);
+
   useEffect(() => {
     if (!user) { setLoading(false); return; }
     setLoading(true);
@@ -26,20 +33,29 @@ const Leaderboard = () => {
               id: user.uid,
               username: currentUserData?.displayName || 'You',
               photoURL: currentUserData?.photoURL || null,
-              points: currentUserData?.stats?.totalPoints || 0,
-              tasks: currentUserData?.stats?.completedHabits || 0,
+              points: toNumber(currentUserData?.stats?.totalPoints),
+              tasks: toNumber(currentUserData?.stats?.completedHabits),
+              currentStreak: toNumber(currentUserData?.stats?.currentStreak),
+              carbonSaved: toNumber(currentUserData?.stats?.carbonSaved),
               isCurrentUser: true,
             },
             ...friends.map(friend => ({
               id: friend.id,
               username: friend.username,
               photoURL: friend.photoURL,
-              points: friend.stats.totalPoints,
-              tasks: friend.stats.completedHabits,
+              points: toNumber(friend.stats?.totalPoints),
+              tasks: toNumber(friend.stats?.completedHabits),
+              currentStreak: toNumber(friend.stats?.currentStreak),
+              carbonSaved: toNumber(friend.stats?.carbonSaved),
               isCurrentUser: false,
             }))
           ];
-          const sortedUsers = allUsers.sort((a, b) => b.points - a.points);
+          const sortedUsers = allUsers.sort((a, b) => {
+            if (b.carbonSaved !== a.carbonSaved) return b.carbonSaved - a.carbonSaved;
+            if (b.points !== a.points) return b.points - a.points;
+            if (b.tasks !== a.tasks) return b.tasks - a.tasks;
+            return (a.username || '').localeCompare(b.username || '');
+          });
           setLeaderboardData(sortedUsers);
           setCurrentUserRank(sortedUsers.findIndex(u => u.isCurrentUser) + 1);
           setLoading(false);
@@ -208,9 +224,17 @@ const Leaderboard = () => {
                   ]} numberOfLines={1}>
                     {userData.username}
                   </Text>
-                  <Text style={styles.userTasks}>
-                    {userData.tasks} task{userData.tasks !== 1 ? 's' : ''} • {userData.points} pts
-                  </Text>
+                  <View style={styles.statsRow}>
+                    <Text style={styles.statsText}>
+                      {userData.tasks} task{userData.tasks !== 1 ? 's' : ''} •
+                    </Text>
+                    <Text style={styles.statsText}>
+                      {userData.points} pts •
+                    </Text>
+                    <Text style={styles.statsText}>
+                      {userData.currentStreak} streak
+                    </Text>
+                  </View>
                 </View>
 
                 {/* Points Badge - Right */}
@@ -226,13 +250,13 @@ const Leaderboard = () => {
                       styles.pointsNumber,
                       isTopThree && styles.topThreePoints
                     ]}>
-                      {userData.points}
+                      {formatCO2(userData.carbonSaved)}
                     </Text>
                     <Text style={[
                       styles.pointsLabel,
                       isTopThree && styles.topThreePointsLabel
                     ]}>
-                      pts
+                      kg CO2
                     </Text>
                   </LinearGradient>
                 </View>

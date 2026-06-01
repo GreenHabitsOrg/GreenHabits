@@ -52,17 +52,21 @@ const styles = StyleSheet.create({
     color: '#fff',
     marginBottom: 6,
     textAlign: 'center',
+    width: '100%',
+    flexShrink: 1,
   },
-  podiumTasks: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.9)',
-    fontWeight: '600',
+  podiumCo2: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#fff',
+    textAlign: 'center',
     marginBottom: 4,
   },
-  podiumPoints: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#fff',
+  podiumMeta: {
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontWeight: '600',
+    textAlign: 'center',
   },
   yourPosition: {
     backgroundColor: colors.bigbox,
@@ -103,7 +107,7 @@ const styles = StyleSheet.create({
 });
 
 export const getPodiumItemOffsetStyle = (rank) => ({
-  marginTop: rank === 0 ? 0 : rank === 1 ? 30 : 50,
+  marginTop: rank === 0 ? 0 : rank === 1 ? 24 : 48,
 });
 
 export const getPodiumCardHeightStyle = (podiumHeight) => ({
