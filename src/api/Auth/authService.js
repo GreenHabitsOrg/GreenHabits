@@ -3,10 +3,15 @@ import { Platform } from "react-native";
 import { createUserWithEmailAndPassword,
          signInWithEmailAndPassword,
          signOut,
-         updateProfile
+         updateProfile,
+         GoogleAuthProvider,
+         signInWithCredential
 } from "firebase/auth";
 import {doc,setDoc,getDoc,serverTimestamp} from "firebase/firestore";
 import { userService } from "../User/userService";
+import { GOOGLE_WEB_CLIENT_ID } from "@env";
+
+let googleSigninConfigured = false;
 
 function assertB2CAccess(profile) {
     const role = profile?.role || 'user';
@@ -100,15 +105,59 @@ export async function loginUserWithGoogle() {
     try {
         console.log("[authService] Google login");
 
-        if (Platform.OS !== "web") {
-            throw new Error("Google login is not configured for native builds yet. Please use email/password login.");
+        let user;
+
+        if (Platform.OS === "web") {
+            const { signInWithPopup } = await import("firebase/auth");
+            const provider = new GoogleAuthProvider();
+            const object = await signInWithPopup(auth, provider);
+            user = object.user;
+        } else {
+            // Native (Android / iOS): use Google Sign-In SDK to get an ID token,
+            // then exchange it for a Firebase credential via signInWithCredential.
+            const {
+                GoogleSignin,
+                isSuccessResponse,
+                isErrorWithCode,
+                statusCodes,
+            } = await import("@react-native-google-signin/google-signin");
+
+            if (!googleSigninConfigured) {
+                if (!GOOGLE_WEB_CLIENT_ID) {
+                    throw new Error("Missing GOOGLE_WEB_CLIENT_ID in .env");
+                }
+                GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
+                googleSigninConfigured = true;
+            }
+
+            try {
+                await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+                const response = await GoogleSignin.signIn();
+
+                if (!isSuccessResponse(response)) {
+                    throw new Error("Google sign-in was cancelled");
+                }
+
+                const { idToken } = response.data;
+                if (!idToken) {
+                    throw new Error("Google sign-in did not return an ID token");
+                }
+
+                const credential = GoogleAuthProvider.credential(idToken);
+                const object = await signInWithCredential(auth, credential);
+                user = object.user;
+            } catch (nativeError) {
+                if (isErrorWithCode(nativeError)) {
+                    if (nativeError.code === statusCodes.SIGN_IN_CANCELLED) {
+                        throw new Error("Google sign-in was cancelled");
+                    }
+                    if (nativeError.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+                        throw new Error("Google Play Services is not available on this device");
+                    }
+                }
+                throw nativeError;
+            }
         }
-
-        const { GoogleAuthProvider, signInWithPopup } = await import("firebase/auth");
-        const provider = new GoogleAuthProvider();
-
-        const object = await signInWithPopup(auth, provider);
-        const user = object.user;
 
         // Verifică dacă există profil
         const profile = await userService.getUserProfile(user.uid);

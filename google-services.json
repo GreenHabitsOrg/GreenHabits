@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "189097871019-6eg2lo75tr2684fivdfghqlcpqjnpnc8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.dragosbraicu9.GreenHabits",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
           "client_id": "189097871019-k69fk39jts0mon63n2fjg6fds7913cds.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -29,6 +37,13 @@
             {
               "client_id": "189097871019-k69fk39jts0mon63n2fjg6fds7913cds.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "189097871019-4etbb3to3mpors8ip5bt5j2agg4mtc5l.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.dragosbraicu9.greenhabits"
+              }
             }
           ]
         }
