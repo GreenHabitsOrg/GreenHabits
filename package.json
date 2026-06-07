@@ -8,7 +8,8 @@
     "ios": "expo start --go --ios",
     "web": "expo start --go --web",
     "test": "jest --config jest.config.js",
-    "test:watch": "jest --config jest.config.js --watch"
+    "test:watch": "jest --config jest.config.js --watch",
+    "eas-build-pre-install": "echo GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID > .env"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
