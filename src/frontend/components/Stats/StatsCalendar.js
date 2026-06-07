@@ -46,7 +46,14 @@ const StatsCalendar = ({
   }, [year, month]);
 
   useEffect(() => {
-    setSelectedDate(selectedDateProp || null);
+    if (selectedDateProp instanceof Date && !Number.isNaN(selectedDateProp.getTime())) {
+      setSelectedDate(selectedDateProp);
+      setYear(selectedDateProp.getFullYear());
+      setMonth(selectedDateProp.getMonth());
+      return;
+    }
+
+    setSelectedDate(null);
   }, [selectedDateProp]);
 
   const prevMonth = () => {

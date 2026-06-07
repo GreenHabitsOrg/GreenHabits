@@ -7,6 +7,10 @@
 .env.local
 .env.*.local
 
+# Firebase native config (contains project identifiers — pull per-machine / via EAS secret files)
+google-services.json
+GoogleService-Info.plist
+
 # Dependencies
 node_modules/
 

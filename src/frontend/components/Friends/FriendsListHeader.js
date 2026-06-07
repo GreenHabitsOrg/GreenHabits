@@ -8,7 +8,10 @@ const FriendsListHeader = ({ onAddFriend, onShowRequests, pendingRequestsCount =
 
   return (
     <View style={styles.headerRow}>
-      <Text style={styles.sectionTitle}>All Friends</Text>
+      <View style={styles.sectionTitleWrap}>
+        <Text style={styles.sectionTitle}>ALL FRIENDS</Text>
+        <View style={styles.sectionTitleUnderline} />
+      </View>
       <View style={styles.buttonGroup}>
         <TouchableOpacity onPress={onAddFriend}>
           <LinearGradient

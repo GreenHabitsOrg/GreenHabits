@@ -2,6 +2,50 @@ import { useState, useEffect } from 'react';
 import { auth } from '../../../firebase_config/firebase';
 import { statsService } from '../../../api/Stats/statsService';
 
+const normalizeNumber = (value, fallback = null) => {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === 'string') {
+    const parsed = Number.parseFloat(value.replace(/,/g, '.'));
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+
+  return fallback;
+};
+
+const formatTotalValue = (value) => {
+  const safeValue = normalizeNumber(value, 0);
+  return safeValue.toFixed(2);
+};
+
+const buildMarkedDatesFromCompletions = (completions) => {
+  const marked = {};
+
+  completions.forEach((completion) => {
+    if (typeof completion?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(completion.date)) {
+      marked[completion.date] = true;
+      return;
+    }
+
+    const completedAt = completion?.completedAt?.toDate
+      ? completion.completedAt.toDate()
+      : completion?.completedAt instanceof Date
+        ? completion.completedAt
+        : completion?.completedAt
+          ? new Date(completion.completedAt)
+          : null;
+
+    if (completedAt && !Number.isNaN(completedAt.getTime())) {
+      const dateKey = formatDate(completedAt);
+      marked[dateKey] = true;
+    }
+  });
+
+  return marked;
+};
+
 /**
  * Hook pentru gestionarea statisticilor din pagina Stats
  * DOAR state management și formatare pentru UI
@@ -81,17 +125,16 @@ export const useStats = (selectedDate = null, viewMode = 'monthly') => {
     setActions(grouped);
     
     // Calculate CO2 saved only for this specific day
-    const dailyCO2 = completions.reduce((sum, c) => sum + (c.co2 || 0), 0);
-    setTotal(dailyCO2.toFixed(2));
+    const dailyCO2 = completions.reduce((sum, c) => sum + normalizeNumber(c.co2, 0), 0);
+    setTotal(formatTotalValue(dailyCO2));
     
     // Pentru vizualizarea zilnică, nu e nevoie de markedDates
-    setMarkedDates({});
-    
     const allCompletions = await statsService.getAllStatsForUser(userId);
     setTotalTasks(allCompletions.length);
     const { current, longest } = calculateStreaks(allCompletions);
     setCurrentStreak(current);
     setLongestStreak(longest);
+    setMarkedDates(buildMarkedDatesFromCompletions(allCompletions));
   };
 
   /**
@@ -118,13 +161,10 @@ export const useStats = (selectedDate = null, viewMode = 'monthly') => {
     // Get total CO2 from user profile
     const { userService } = await import('../../../api/User/userService');
     const userProfile = await userService.getUserProfile(userId);
-    const totalCO2 = userProfile?.stats?.carbonSaved || 0;
-    setTotal(totalCO2.toFixed(2));
-    
-    // Preia zilele marcate din statsService
-    const marked = await statsService.getMarkedDatesForMonth(userId, year, month);
-    console.log('[useStats] Marked dates:', marked);
-    setMarkedDates(marked);
+    const profileCo2 = normalizeNumber(userProfile?.stats?.carbonSaved, null);
+    const fallbackCo2 = completions.reduce((sum, c) => sum + normalizeNumber(c.co2, 0), 0);
+    const totalCO2 = profileCo2 === null ? fallbackCo2 : profileCo2;
+    setTotal(formatTotalValue(totalCO2));
     
     // Get all completions for streak/task counting
     const allCompletions = await statsService.getAllStatsForUser(userId);
@@ -132,6 +172,7 @@ export const useStats = (selectedDate = null, viewMode = 'monthly') => {
     const { current, longest } = calculateStreaks(allCompletions);
     setCurrentStreak(current);
     setLongestStreak(longest);
+    setMarkedDates(buildMarkedDatesFromCompletions(allCompletions));
   };
 
   /**
@@ -150,11 +191,17 @@ export const useStats = (selectedDate = null, viewMode = 'monthly') => {
     // Get total CO2 from user profile
     const { userService } = await import('../../../api/User/userService');
     const userProfile = await userService.getUserProfile(userId);
-    const totalCO2 = userProfile?.stats?.carbonSaved || 0;
-    setTotal(totalCO2.toFixed(2));
+    const profileCo2 = normalizeNumber(userProfile?.stats?.carbonSaved, null);
+    const fallbackCo2 = completions.reduce((sum, c) => sum + normalizeNumber(c.co2, 0), 0);
+    const totalCO2 = profileCo2 === null ? fallbackCo2 : profileCo2;
+    setTotal(formatTotalValue(totalCO2));
     
     // Calculează numărul total de task-uri
-    setTotalTasks(completions.length);
+    const completedHabits = normalizeNumber(userProfile?.stats?.completedHabits, null);
+    const totalTasksValue = completedHabits === null
+      ? completions.length
+      : Math.max(0, Math.round(completedHabits));
+    setTotalTasks(totalTasksValue);
     
     // Calculează streak-uri
     const { current, longest } = calculateStreaks(completions);
@@ -251,15 +298,19 @@ export const useStats = (selectedDate = null, viewMode = 'monthly') => {
         };
       }
       
+      const co2Value = normalizeNumber(completion.co2, 0);
       grouped[title].times += 1;
-      grouped[title].co2 += completion.co2 || 0; // CO2 vine din task
+      grouped[title].co2 += co2Value; // CO2 vine din task
     });
     
     // Convertește în array și formatează CO2
-    return Object.values(grouped).map(item => ({
-      ...item,
-      co2: `${item.co2.toFixed(2)} kg CO₂`
-    }));
+    return Object.values(grouped).map(item => {
+      const safeCo2 = normalizeNumber(item.co2, 0);
+      return {
+        ...item,
+        co2: `${safeCo2.toFixed(2)} kg CO₂`
+      };
+    });
   };
 
   /**

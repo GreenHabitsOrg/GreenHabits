@@ -24,60 +24,125 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     fontWeight: '500',
   },
+
+  // ── Podium container (3 columns, aligned to bottom) ─────────
   podiumContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     marginBottom: 20,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
   },
   podiumItem: {
     flex: 1,
     marginHorizontal: 4,
   },
+
+  // ── Individual podium card ───────────────────────────────────────────
   podiumCard: {
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
     alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 160,
+    justifyContent: 'space-evenly',
+    overflow: 'hidden',
+    // Subtle shadow for depth
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    elevation: 5,
   },
+
+  // ── Card content ─────────────────────────────────────────────
   podiumMedal: {
-    fontSize: 40,
-    marginBottom: 10,
+    fontSize: 30,
+    marginBottom: 6,
   },
   podiumName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#fff',
-    marginBottom: 6,
-    textAlign: 'center',
-  },
-  podiumTasks: {
     fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.9)',
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  podiumPoints: {
-    fontSize: 16,
     fontWeight: '800',
     color: '#fff',
+    textAlign: 'center',
+    width: '100%',
+    marginBottom: 4,
+    textShadowColor: 'rgba(0,0,0,0.25)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+    minFontScale: 0.7,
   },
+
+  // Thin white separator line
+  separator: {
+    width: '80%',
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.4)',
+    marginVertical: 3,
+  },
+
+  // CO₂ value (large, emphasized)
+  podiumCo2: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#fff',
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.3)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+    width: '100%',
+    minFontScale: 0.6,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderRadius: 8,
+    paddingVertical: 4,
+    overflow: 'hidden',
+  },
+  podiumCo2Label: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.95)',
+    textAlign: 'center',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+
+  // Tasks / EcoPoints lines
+  podiumMetaLine: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#fff',
+    textAlign: 'center',
+    marginTop: 4,
+    width: '100%',
+    minFontScale: 0.6,
+    textShadowColor: 'rgba(0,0,0,0.2)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  },
+  podiumMetaSubLabel: {
+    fontSize: 8,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.8)',
+    textAlign: 'center',
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+
+  // ── Your position footer ─────────────────────────────────────
   yourPosition: {
     backgroundColor: colors.bigbox,
     borderRadius: 12,
-    padding: 16,
+    padding: 14,
     alignItems: 'center',
   },
   positionText: {
-    fontSize: 16,
+    fontSize: 15,
     color: colors.darkgreen,
     fontWeight: '600',
-    marginBottom: 4,
+    marginBottom: 3,
   },
   positionRank: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
     color: colors.darkgreen,
   },
@@ -85,7 +150,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.earth,
     fontWeight: '500',
+    textAlign: 'center',
   },
+
+  // ── Empty state ──────────────────────────────────────────────
   emptyLeaderboard: {
     alignItems: 'center',
     paddingVertical: 40,
@@ -102,12 +170,14 @@ const styles = StyleSheet.create({
   },
 });
 
+// Offset vertical: loc 1 = 0px, loc 2 = 30px, loc 3 = 60px
 export const getPodiumItemOffsetStyle = (rank) => ({
-  marginTop: rank === 0 ? 0 : rank === 1 ? 30 : 50,
+  marginTop: rank === 0 ? 0 : rank === 1 ? 30 : 60,
 });
 
+// Înălțime card FIXĂ (nu minHeight!) - conținutul e clipat cu overflow:hidden
 export const getPodiumCardHeightStyle = (podiumHeight) => ({
-  minHeight: podiumHeight,
+  height: podiumHeight,
 });
 
 export default styles;

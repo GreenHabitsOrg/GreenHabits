@@ -12,6 +12,13 @@ const FriendsLeaderboard = ({ friends }) => {
   const [currentUserStats, setCurrentUserStats] = useState(null);
   const [userRank, setUserRank] = useState(null);
 
+  const toNumber = (value) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
+  const formatCO2 = (value) => toNumber(value).toFixed(2);
+
   useEffect(() => {
     loadCurrentUserStats();
   }, [friends]);
@@ -31,71 +38,72 @@ const FriendsLeaderboard = ({ friends }) => {
     }
   };
 
-  const getAllUsersWithPoints = (friendsList, currentUserStats) => {
-  // TODO: Creează array-ul allUsers similar cu cel din calculateRank
-  // Trebuie să returnezi un array cu TOȚI userii (prieteni + current user)
-  // Fiecare user trebuie să aibă: id, username, points, stats (obiectul complet)
-  
-  const allUsers = [
-    ...friendsList.map(f => ({
-      id: f.id,
-      username: f.username,
-      points: f.stats?.totalPoints || 0,
-      stats: f.stats || {}
-    })),{
-      id:auth.currentUser?.uid,
-      username: 'You',
-      points: currentUserStats?.totalPoints || 0,
-      stats: currentUserStats || {}
+  const getAllUsers = (friendsList, myStats) => {
+    const currentUserId = auth.currentUser?.uid;
+    const normalizedFriends = friendsList
+      .filter((friend) => friend.id !== currentUserId)
+      .map((friend) => ({
+        id: friend.id,
+        username: friend.username || 'Friend',
+        points: toNumber(friend.stats?.totalPoints),
+        tasks: toNumber(friend.stats?.completedHabits),
+        carbonSaved: toNumber(friend.stats?.carbonSaved),
+        streak: toNumber(friend.stats?.currentStreak),
+        stats: friend.stats || {},
+      }));
+
+    if (currentUserId) {
+      normalizedFriends.push({
+        id: currentUserId,
+        username: 'You',
+        points: toNumber(myStats?.totalPoints),
+        tasks: toNumber(myStats?.completedHabits),
+        carbonSaved: toNumber(myStats?.carbonSaved),
+        streak: toNumber(myStats?.currentStreak),
+        stats: myStats || {},
+      });
     }
-    
-  ];
-  
-  return allUsers;
-};
 
-  const calculateRank = (myStats) => {
-    // Folosește funcția centralizată pentru a obține toți userii
-    const allUsers = getAllUsersWithPoints(friends, myStats);
-
-    // Sortează după puncte (descending)
-    const sorted = allUsers.sort((a, b) => b.points - a.points);
-
-    // Găsește poziția current user
-    const myPosition = sorted.findIndex(u => u.id === auth.currentUser?.uid);
-    setUserRank(myPosition + 1); // +1 pentru că index începe de la 0
+    return normalizedFriends;
   };
 
-  // Obține top 3 useri (include prieteni + current user)
+  const sortUsers = (users) =>
+    [...users].sort((a, b) => {
+      if (b.carbonSaved !== a.carbonSaved) return b.carbonSaved - a.carbonSaved;
+      if (b.points !== a.points) return b.points - a.points;
+      if (b.tasks !== a.tasks) return b.tasks - a.tasks;
+      return (a.username || '').localeCompare(b.username || '');
+    });
+
+  const calculateRank = (myStats) => {
+    const allUsers = getAllUsers(friends, myStats);
+    const sorted = sortUsers(allUsers);
+    const myPosition = sorted.findIndex((u) => u.id === auth.currentUser?.uid);
+    setUserRank(myPosition >= 0 ? myPosition + 1 : null);
+  };
+
   const getTopUsers = () => {
-    if (!currentUserStats) {
-      // Dacă nu avem stats pentru current user, arată doar prietenii
-      return [...friends]
-        .sort((a, b) => (b.stats?.totalPoints || 0) - (a.stats?.totalPoints || 0))
-        .slice(0, 3);
-    }
-  
-    // Combină toți userii și sortează
-    const allUsers = getAllUsersWithPoints(friends, currentUserStats);
-    const sorted = allUsers.sort((a, b) => b.points - a.points);
-    
-    // Returnează top 3
+    const allUsers = getAllUsers(friends, currentUserStats);
+    const sorted = sortUsers(allUsers);
     return sorted.slice(0, 3);
   };
 
   const topUsers = getTopUsers();
 
-  const podiumUsers = topUsers.length >=2 ? [
-    {... topUsers[1], originalRank : 1},
-    {... topUsers[0], originalRank : 0},
-    topUsers[2] ? {... topUsers[2], originalRank : 2} : null
-  ].filter(Boolean)
-  : topUsers.map((user, index)=> ({...user, originalRank: index}));
+  // Aranjament vizual: stânga=2nd, centru=1st, dreapta=3rd
+  const podiumUsers =
+    topUsers.length >= 2
+      ? [
+          { ...topUsers[1], originalRank: 1 },
+          { ...topUsers[0], originalRank: 0 },
+          topUsers[2] ? { ...topUsers[2], originalRank: 2 } : null,
+        ].filter(Boolean)
+      : topUsers.map((user, index) => ({ ...user, originalRank: index }));
 
-  const getMedalEmoji = (index) => {
-    if (index === 0) return '🥇';
-    if (index === 1) return '🥈';
-    if (index === 2) return '🥉';
+  const getMedalEmoji = (rank) => {
+    if (rank === 0) return '🥇';
+    if (rank === 1) return '🥈';
+    if (rank === 2) return '🥉';
     return '🏅';
   };
 
@@ -106,50 +114,74 @@ const FriendsLeaderboard = ({ friends }) => {
     return 'th';
   };
 
+  // Înălțimi podium: loc 1 cel mai înalt
+  const getPodiumHeight = (rank) => {
+    if (rank === 0) return 250;  // loc 1
+    if (rank === 1) return 220;  // loc 2
+    return 190;                  // loc 3
+  };
+
   return (
     <View style={styles.card}>
       <Text style={styles.title}>Top Eco-Warriors</Text>
-      <Text style={styles.subtitle}>Ranked by total points</Text>
-      
+      <Text style={styles.subtitle}>Ranked by CO₂ Saved (kg)</Text>
+
       {topUsers.length > 0 ? (
         <>
           <View style={styles.podiumContainer}>
-            {podiumUsers.map((user, index) => {
-              // Verifică dacă user-ul este current user
+            {podiumUsers.map((user) => {
               const isCurrentUser = user.id === auth.currentUser?.uid;
-              const rank = user.originalRank; // Rank-ul real pentru culori și medalii
-              
-              // Înălțimi diferite pentru efect olimpic (1st cel mai înalt)
-              const podiumHeight = rank === 0 ? 180 : rank === 1 ? 150 : 130;
-              
+              const rank = user.originalRank;
+              const podiumHeight = getPodiumHeight(rank);
+
+              const gradientColors =
+                rank === 0
+                  ? ['#FFD700', '#F59E0B']
+                  : rank === 1
+                  ? ['#CBD5E1', '#94A3B8']
+                  : ['#D97706', '#92400E'];
+
               return (
-                <View 
-                  key={user.id} 
-                  style={[
-                    styles.podiumItem,
-                    getPodiumItemOffsetStyle(rank)
-                  ]}
+                <View
+                  key={user.id}
+                  style={[styles.podiumItem, getPodiumItemOffsetStyle(rank)]}
                 >
                   <LinearGradient
-                    colors={
-                      rank === 0 
-                        ? ['#FFD700', '#FFA500'] 
-                        : rank === 1 
-                        ? ['#C0C0C0', '#A9A9A9'] 
-                        : ['#CD7F32', '#8B4513']
-                    }
+                    colors={gradientColors}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0.5, y: 1 }}
                     style={[styles.podiumCard, getPodiumCardHeightStyle(podiumHeight)]}
                   >
+                    {/* Medal + rank number */}
                     <Text style={styles.podiumMedal}>{getMedalEmoji(rank)}</Text>
-                    <Text style={styles.podiumName} numberOfLines={1}>
-                      {isCurrentUser ? '👤 You' : user.username}
+
+                    {/* Username */}
+                    <Text style={styles.podiumName} numberOfLines={2} adjustsFontSizeToFit>
+                      {isCurrentUser ? 'You' : user.username}
                     </Text>
-                    <Text style={styles.podiumTasks}>
-                      {user.stats?.completedHabits || 0} tasks
+
+                    {/* Separator */}
+                    <View style={styles.separator} />
+
+                    {/* CO₂ value */}
+                    <Text style={styles.podiumCo2} adjustsFontSizeToFit numberOfLines={1}>
+                      {formatCO2(user.carbonSaved)}
                     </Text>
-                    <Text style={styles.podiumPoints}>
-                      {user.stats?.totalPoints || user.points || 0} pts
+                    <Text style={styles.podiumCo2Label}>CO₂ Saved (kg)</Text>
+
+                    {/* Separator */}
+                    <View style={styles.separator} />
+
+                    {/* Tasks + EcoPoints */}
+                    <Text style={styles.podiumMetaLine} numberOfLines={1} adjustsFontSizeToFit>
+                      {user.tasks}
                     </Text>
+                    <Text style={styles.podiumMetaSubLabel}>Validated Tasks</Text>
+
+                    <Text style={styles.podiumMetaLine} numberOfLines={1} adjustsFontSizeToFit>
+                      {user.points}
+                    </Text>
+                    <Text style={styles.podiumMetaSubLabel}>EcoPoints</Text>
                   </LinearGradient>
                 </View>
               );
@@ -159,14 +191,16 @@ const FriendsLeaderboard = ({ friends }) => {
           {userRank && (
             <View style={styles.yourPosition}>
               <Text style={styles.positionText}>
-                Your rank: {' '}
+                Your rank:{' '}
                 <Text style={styles.positionRank}>
-                  {userRank}{getRankSuffix(userRank)}
+                  {userRank}
+                  {getRankSuffix(userRank)}
                 </Text>
               </Text>
               {currentUserStats && (
                 <Text style={styles.positionSubtext}>
-                  {currentUserStats.totalPoints || 0} points • {currentUserStats.completedHabits || 0} tasks completed
+                  CO₂ Saved: {formatCO2(currentUserStats?.carbonSaved)} kg •{' '}
+                  Validated Tasks: {toNumber(currentUserStats?.completedHabits)}
                 </Text>
               )}
             </View>

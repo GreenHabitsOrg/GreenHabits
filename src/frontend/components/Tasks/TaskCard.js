@@ -47,6 +47,19 @@ const START_LOADER_SPIN_MS = 1200;
 const START_LOADER_PULSE_MS = 1400;
 const LOADING_LOGO_SOURCE = require('../../../../assets/icon.png');
 
+const normalizeAwardValue = (value) => {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === 'string') {
+    const parsed = Number.parseFloat(value.replace(/,/g, '.'));
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  return 0;
+};
+
 export default function TaskCard({
   category,
   title,
@@ -712,6 +725,10 @@ export default function TaskCard({
     try {
       await statsService.logTaskCompletion(user.uid, taskId);
 
+      const pointsToAward = normalizeAwardValue(points);
+      const co2ToAward = normalizeAwardValue(co2);
+      await userService.updateUserPoints(user.uid, pointsToAward, co2ToAward);
+
       if (onTaskCompleted) {
         onTaskCompleted();
       }
@@ -720,8 +737,8 @@ export default function TaskCard({
       setValidationMessage('');
       openSuccessModal({
         isMotion: false,
-        earnedPoints: points || 0,
-        savedCo2Kg: co2 || 0,
+        earnedPoints: pointsToAward,
+        savedCo2Kg: co2ToAward,
         distanceKm: null,
       });
     } catch (error) {
@@ -754,10 +771,10 @@ export default function TaskCard({
       await statsService.logTaskCompletion(user.uid, taskId);
 
       // ── Award points, CO2, and update streak ─────────────
-      const pointsToAward = typeof points === 'number' ? points : 0;
+      const pointsToAward = normalizeAwardValue(points);
       // co2 prop may be a display string (e.g. "0.5 kg CO₂") on Firebase tasks
       // or a plain number on the hardcoded test task. Parse safely.
-      const co2ToAward = typeof co2 === 'number' ? co2 : parseFloat(co2) || 0;
+      const co2ToAward = normalizeAwardValue(co2);
       await userService.updateUserPoints(user.uid, pointsToAward, co2ToAward);
 
       if (onTaskCompleted) {
@@ -874,20 +891,27 @@ export default function TaskCard({
           setValidationStatus('validated');
           setValidationMessage('');
           
+          const pointsToAward = normalizeAwardValue(points);
+          const co2ToAward = normalizeAwardValue(co2);
+
           try {
             await statsService.logTaskCompletion(auth.currentUser.uid, taskId);
+            await userService.updateUserPoints(auth.currentUser.uid, pointsToAward, co2ToAward);
             if (onTaskCompleted) {
               onTaskCompleted();
             }
           } catch (error) {
             console.error('Error logging vision task completion:', error);
+            setValidationStatus('error');
+            showValidationFailure('Failed to save task rewards. Please try again.');
+            return;
           }
 
           const confidencePercent = formatConfidencePercent(verdict.confidence);
           openSuccessModal({
             isMotion: false,
-            earnedPoints: points || 0,
-            savedCo2Kg: co2 || 0,
+            earnedPoints: pointsToAward,
+            savedCo2Kg: co2ToAward,
             distanceKm: null,
             verdictReasoning: verdict.reasoning,
             verdictConfidence: confidencePercent,

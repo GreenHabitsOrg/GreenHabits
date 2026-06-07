@@ -17,6 +17,29 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend }) => {
   const [selectedFriend, setSelectedFriend] = useState(null);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
 
+  const toNumber = (value) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
+  const formatCO2 = (value) => `${toNumber(value).toFixed(2)} kg`;
+
+  const getSortedFriends = (friendsList) =>
+    [...friendsList].sort((a, b) => {
+      const aStats = a.stats || {};
+      const bStats = b.stats || {};
+      const aCo2 = toNumber(aStats.carbonSaved);
+      const bCo2 = toNumber(bStats.carbonSaved);
+      if (bCo2 !== aCo2) return bCo2 - aCo2;
+      const aPoints = toNumber(aStats.totalPoints);
+      const bPoints = toNumber(bStats.totalPoints);
+      if (bPoints !== aPoints) return bPoints - aPoints;
+      const aTasks = toNumber(aStats.completedHabits);
+      const bTasks = toNumber(bStats.completedHabits);
+      if (bTasks !== aTasks) return bTasks - aTasks;
+      return (a.username || '').localeCompare(b.username || '');
+    });
+
   useEffect(() => {
     if (!user) { setPendingRequestsCount(0); return; }
     return friendRequestService.subscribeToReceivedRequests(
@@ -79,26 +102,38 @@ const FriendsList = ({ friends, onAcceptFriend, onRemoveFriend }) => {
               <Text style={styles.emptySubtext}>Add friends to start your eco journey together!</Text>
             </View>
           ) : (
-            friends.map((friend) => (
-              <FriendItem
-                key={friend.id}
-                username={friend.username}
-                photoURL={friend.photoURL}
-                tasks={friend.stats?.completedHabits || 0}
-                co2={`${parseFloat((friend.stats?.carbonSaved || 0).toFixed(2))}kg`}
-                streak={friend.stats?.currentStreak || 0}
-                onPress={() =>
-                  handleOpenFriendDetails({
-                    id: friend.id,
-                    username: friend.username,
-                    photoURL: friend.photoURL,
-                    tasks: friend.stats?.completedHabits || 0,
-                    co2: `${parseFloat((friend.stats?.carbonSaved || 0).toFixed(2))}kg`,
-                    streak: friend.stats?.currentStreak || 0
-                  })
-                }
-              />
-            ))
+            getSortedFriends(friends).map((friend, index) => {
+              const friendStats = friend.stats || {};
+              const tasks = toNumber(friendStats.completedHabits);
+              const points = toNumber(friendStats.totalPoints);
+              const streak = toNumber(friendStats.currentStreak);
+              const co2Value = toNumber(friendStats.carbonSaved);
+              const co2 = formatCO2(friendStats.carbonSaved);
+
+              return (
+                <FriendItem
+                  key={friend.id}
+                  rank={index + 1}
+                  username={friend.username}
+                  photoURL={friend.photoURL}
+                  tasks={tasks}
+                  points={points}
+                  streak={streak}
+                  co2Value={co2Value}
+                  onPress={() =>
+                    handleOpenFriendDetails({
+                      id: friend.id,
+                      username: friend.username,
+                      photoURL: friend.photoURL,
+                      tasks,
+                      points,
+                      streak,
+                      co2: co2Value.toFixed(2),
+                    })
+                  }
+                />
+              );
+            })
           )}
         </ScrollView>
       </View>

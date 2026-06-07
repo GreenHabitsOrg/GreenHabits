@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StatusBar, View, Text, ActivityIndicator } from 'react-native';
-import { Animated } from 'react-native';
+import { StatusBar, View, Text, ActivityIndicator, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FriendsLeaderboard from '../components/Friends/FriendsLeaderboard';

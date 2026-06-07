@@ -129,6 +129,7 @@ const styles = StyleSheet.create({
   userInfo: {
     flex: 1,
     marginRight: 12,
+    minWidth: 0,
   },
   userName: {
     fontWeight: '700',
@@ -161,16 +162,28 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.8,
   },
-  userTasks: {
+  statsRow: {
+    flexDirection: 'column',
+    marginTop: 2,
+    gap: 1,
+  },
+  statsText: {
     color: '#757575',
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '500',
+    marginRight: 4,
+  },
+  statsChip: {
+    color: '#5a7a66',
+    fontSize: 11,
+    fontWeight: '600',
+    lineHeight: 16,
   },
   pointsBadge: {
-    minWidth: 70,
+    minWidth: 86,
   },
   topThreePointsBadge: {
-    minWidth: 80,
+    minWidth: 96,
   },
   pointsGradient: {
     paddingVertical: 8,
@@ -189,10 +202,11 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   pointsLabel: {
-    fontSize: 11,
+    fontSize: 9,
     color: '#255938',
     fontWeight: '600',
-    marginTop: -2,
+    marginTop: -1,
+    textAlign: 'center',
   },
   topThreePointsLabel: {
     color: '#FFFFFF',
