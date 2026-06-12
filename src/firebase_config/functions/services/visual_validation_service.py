@@ -8,7 +8,7 @@ structured verdict.
 Contract:
   - One public function: ``validate_image(image_base64, task_description)``.
   - Returns ``dict`` with three keys: ``decision``, ``confidence``,
-    ``reasoning``. ``reasoning`` is in Romanian.
+    ``reasoning``. ``reasoning`` is in English.
   - Raises ``ValueError`` for invalid inputs.
   - Raises ``RuntimeError`` for any failure on the Claude side
     (network, auth, malformed response). The HTTP layer translates these
@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 # Haiku missing edge cases that Sonnet catches.
 _MODEL = "claude-haiku-4-5"
 
-# Generous enough for a verdict + a few sentences of Romanian reasoning,
+# Generous enough for a verdict + a few sentences of English reasoning,
 # tight enough to keep latency and cost bounded.
 _MAX_TOKENS = 512
 
@@ -55,9 +55,8 @@ _DECISION_VALUES = ("approved", "rejected", "uncertain")
 
 
 # ---------------------------------------------------------------------------
-# System prompt — short, declarative, in English even though output is
-# Romanian. Mixing instruction and output languages adds noise. Each line
-# below changes behaviour; nothing is decorative.
+# System prompt — short, declarative. Each line below changes behaviour;
+# nothing is decorative.
 # ---------------------------------------------------------------------------
 
 _SYSTEM_PROMPT = (
@@ -69,7 +68,7 @@ _SYSTEM_PROMPT = (
     "  - `uncertain` when the photo is ambiguous, low-quality, or unrelated.\n"
     "Set `confidence` between 0.0 and 1.0 to reflect how sure you are of "
     "your decision.\n"
-    "Write the `reasoning` field in Romanian. Reference what you actually "
+    "Write the `reasoning` field in English. Reference what you actually "
     "see in the image. Be concise (1-3 sentences)."
 )
 
@@ -106,7 +105,7 @@ _VERDICT_TOOL = {
             "reasoning": {
                 "type": "string",
                 "description": (
-                    "Short Romanian-language explanation referencing what "
+                    "Short English-language explanation referencing what "
                     "is visible in the image."
                 ),
             },

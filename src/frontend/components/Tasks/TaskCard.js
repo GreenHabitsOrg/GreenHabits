@@ -798,13 +798,6 @@ export default function TaskCard({
     }
   };
 
-  const formatConfidencePercent = (confidence) => {
-    if (typeof confidence !== 'number' || !Number.isFinite(confidence)) {
-      return null;
-    }
-    return `${Math.round(Math.max(0, Math.min(1, confidence)) * 100)}%`;
-  };
-
   const validateVisionTask = async () => {
     const user = auth.currentUser;
     if (!user) {
@@ -907,23 +900,19 @@ export default function TaskCard({
             return;
           }
 
-          const confidencePercent = formatConfidencePercent(verdict.confidence);
           openSuccessModal({
             isMotion: false,
             earnedPoints: pointsToAward,
             savedCo2Kg: co2ToAward,
             distanceKm: null,
             verdictReasoning: verdict.reasoning,
-            verdictConfidence: confidencePercent,
           });
           return;
         }
 
         if (status === 'rejected') {
           setValidationStatus('rejected');
-          const confidencePercent = formatConfidencePercent(verdict?.confidence);
-          const reasoningSuffix = confidencePercent ? `\n\n(${confidencePercent} încredere)` : '';
-          showValidationFailure(`${verdict?.reasoning || 'Validation rejected.'}${reasoningSuffix}`);
+          showValidationFailure(verdict?.reasoning || 'Validation rejected.');
           return;
         }
 
@@ -1484,9 +1473,6 @@ export default function TaskCard({
             )}
             {!!successResult?.verdictReasoning && (
               <Text style={styles.successSecondaryValue}>{successResult.verdictReasoning}</Text>
-            )}
-            {!!successResult?.verdictConfidence && (
-              <Text style={styles.successSecondaryValue}>{successResult.verdictConfidence} încredere</Text>
             )}
             <Pressable style={styles.successActionButton} onPress={() => setShowSuccessModal(false)}>
               <Text style={styles.successActionText}>Awesome</Text>
