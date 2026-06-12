@@ -7,8 +7,8 @@ structured verdict.
 
 Contract:
   - One public function: ``validate_image(image_base64, task_description)``.
-  - Returns ``dict`` with three keys: ``decision``, ``confidence``,
-    ``reasoning``. ``reasoning`` is in English.
+  - Returns ``dict`` with two keys: ``decision`` and ``reasoning``.
+    ``reasoning`` is in English.
   - Raises ``ValueError`` for invalid inputs.
   - Raises ``RuntimeError`` for any failure on the Claude side
     (network, auth, malformed response). The HTTP layer translates these
@@ -66,10 +66,9 @@ _SYSTEM_PROMPT = (
     "  - `approved` when the photo clearly shows the task being completed,\n"
     "  - `rejected` when the photo clearly does not show the task,\n"
     "  - `uncertain` when the photo is ambiguous, low-quality, or unrelated.\n"
-    "Set `confidence` between 0.0 and 1.0 to reflect how sure you are of "
-    "your decision.\n"
     "Write the `reasoning` field in English. Reference what you actually "
-    "see in the image. Be concise (1-3 sentences)."
+    "see in the image. Be concise (1-3 sentences). Do not include any "
+    "numeric confidence, probability, or percentage in the reasoning."
 )
 
 
@@ -96,12 +95,6 @@ _VERDICT_TOOL = {
                     "rejected, or uncertain."
                 ),
             },
-            "confidence": {
-                "type": "number",
-                "minimum": 0.0,
-                "maximum": 1.0,
-                "description": "Self-reported confidence in the decision.",
-            },
             "reasoning": {
                 "type": "string",
                 "description": (
@@ -110,7 +103,7 @@ _VERDICT_TOOL = {
                 ),
             },
         },
-        "required": ["decision", "confidence", "reasoning"],
+        "required": ["decision", "reasoning"],
     },
 }
 
@@ -165,20 +158,12 @@ def _validate_verdict(verdict: Dict[str, Any]) -> Dict[str, Any]:
     if decision not in _DECISION_VALUES:
         raise RuntimeError(f"Verdict decision out of range: {decision!r}")
 
-    confidence = verdict.get("confidence")
-    if not isinstance(confidence, (int, float)) or isinstance(confidence, bool):
-        raise RuntimeError("Verdict confidence missing or not numeric.")
-    confidence = float(confidence)
-    if confidence < 0.0 or confidence > 1.0:
-        raise RuntimeError(f"Verdict confidence out of range: {confidence}")
-
     reasoning = verdict.get("reasoning")
     if not isinstance(reasoning, str) or not reasoning.strip():
         raise RuntimeError("Verdict reasoning missing or empty.")
 
     return {
         "decision": decision,
-        "confidence": confidence,
         "reasoning": reasoning.strip(),
     }
 
@@ -224,7 +209,7 @@ def validate_image(
         media_type: Optional MIME type of the image. Defaults to image/jpeg.
 
     Returns:
-        ``{"decision": str, "confidence": float, "reasoning": str}``.
+        ``{"decision": str, "reasoning": str}``.
 
     Raises:
         ValueError: For invalid inputs (caller maps to HTTP 400).

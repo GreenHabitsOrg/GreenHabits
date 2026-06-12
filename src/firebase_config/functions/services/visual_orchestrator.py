@@ -146,6 +146,6 @@ def process_visual_validation_job(event: firestore_fn.Event) -> None:
         result_fields={"verdict": verdict},
     )
     logger.info(
-        "Visual job %s finalized: status=%s decision=%s confidence=%.2f",
-        job_id, job_status, decision, float(verdict.get("confidence", 0.0)),
+        "Visual job %s finalized: status=%s decision=%s",
+        job_id, job_status, decision,
     )

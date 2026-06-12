@@ -62,14 +62,13 @@ function normalizeVerdict(rawVerdict) {
   }
 
   const decision = typeof rawVerdict.decision === 'string' ? rawVerdict.decision : null;
-  const confidence = Number(rawVerdict.confidence);
   const reasoning = typeof rawVerdict.reasoning === 'string' ? rawVerdict.reasoning : null;
 
-  if (!decision || !reasoning || !Number.isFinite(confidence)) {
+  if (!decision || !reasoning) {
     return null;
   }
 
-  return { decision, confidence, reasoning };
+  return { decision, reasoning };
 }
 
 function normalizeJobUpdate(jobId, data) {
