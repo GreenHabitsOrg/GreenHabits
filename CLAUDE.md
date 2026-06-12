@@ -22,13 +22,13 @@ No lint script is configured (ESLint runs via PostToolUse hook on every file sav
 - **Expo SDK 54** / **React Native 0.81.5** / **React 19.1.0**
 - **NativeWind 2.x** — Tailwind CSS for React Native. Styles are applied via the `className` prop. Custom colors (`darkgreen`, `fundal`, `earth`, `beige`, `bigbox`, `smallbox`) are defined in `tailwind.config.js`.
 - **Babel** — `babel-preset-expo` with two plugins: `nativewind/babel` (enables Tailwind class processing) and `react-native-dotenv` (exposes `.env` values as `import { VAR } from '@env'`).
-- **Firebase 12.x** — Auth (with AsyncStorage persistence) + Firestore. Initialized in `src/firebase_config/firebase.js`, which exports `auth` and `db`. All six Firebase config values plus `MOTION_VALIDATION_FUNCTION_URL` are read from `.env` via `@env`.
+- **Firebase 12.x** — Auth (with AsyncStorage persistence) + Firestore. Initialized in `src/firebase_config/firebase.js`, which exports `auth` and `db`. The Python Cloud Functions backend lives in `src/firebase_config/functions/`. All six Firebase config values plus `MOTION_VALIDATION_FUNCTION_URL`, `VISUAL_INGEST_FUNCTION_URL`, `VISUAL_VALIDATION_FUNCTION_URL`, and `GOOGLE_WEB_CLIENT_ID` are read from `.env` via `@env`.
 - **React Navigation 7.x** — native-stack for the root navigator; `react-native-pager-view` for the swipe-based main tab area.
 - **Jest 29** — Node test environment, `babel-jest` transform, `clearMocks: true`. All tests are in `src/api/Tasks/__tests__/`.
 
 ## Architecture
 
-`App.js` is the entry point. It wraps everything in `SafeAreaProvider` → `AuthProvider` → `NavigationContainer`. It also imports `motionTrackingService` at the top level to register the background task with `expo-task-manager` before the navigator mounts.
+`App.js` is the root component (mounted by `index.js`). It wraps everything in `SafeAreaProvider` → `AuthProvider` → `StatsProvider` → `NavigationContainer`. It imports `motionTrackingService` at the top level to register the background task with `expo-task-manager` before the navigator mounts, and configures `expo-notifications` for push registration and notification deep-link routing (via the `NotificationBootstrap` component).
 
 **Auth flow:** `AuthContext` (`src/context/AuthContext.js`) listens to Firebase `onAuthStateChanged` and exposes `{ user, loading }` via `useAuthContext()`. `RootNavigator` in `App.js` gates on `user` to show either the `Auth` screen or the protected area.
 
@@ -39,14 +39,17 @@ No lint script is configured (ESLint runs via PostToolUse hook on every file sav
 src/
   api/            # Domain services, no UI
     Auth/
-    Tasks/        # Motion pipeline (see below)
+    Tasks/             # Motion validation pipeline (see below)
+    VisualValidation/  # Photo-based task validation
+    Recycling/
+    Notifications/     # Push registration + reminders
     User/
     Stats/
     Friends/
     Redeem/
     Quotes/
-  context/        # AuthContext only
-  firebase_config/
+  context/          # AuthContext + StatsContext
+  firebase_config/  # firebase.js (auth + db) + functions/ (Python Cloud Functions)
   frontend/
     navigation/   # SwipeableNavigator (PagerView)
     page/         # One component per screen
@@ -64,7 +67,7 @@ The most complex part of the codebase. All files are in `src/api/Tasks/`:
 
 ## Environment Setup
 
-Copy `.env.example` → `.env` and fill in the six `FIREBASE_*` values and `MOTION_VALIDATION_FUNCTION_URL`.
+Copy `.env.example` → `.env` and fill in the six `FIREBASE_*` values, the Cloud Function URLs (`MOTION_VALIDATION_FUNCTION_URL`, `VISUAL_INGEST_FUNCTION_URL`, and the optional `VISUAL_VALIDATION_FUNCTION_URL`), and `GOOGLE_WEB_CLIENT_ID` (for Google Sign-In).
 
 ---
 
@@ -98,7 +101,7 @@ Fires on every `Write` or `Edit` in sequence:
 
 ## Directory of Agents
 
-These are the built-in specialized sub-agents. Invoke them via the `Agent` tool with the matching `subagent_type`.
+These specialized sub-agents are invoked via the `Agent` tool with the matching `subagent_type`. Eight are **project-defined** in `.claude/agents/` (Backend Architect, Code Architect, Code Explorer, Code Reviewer Pro, React Pro Engineer, Security Auditor, Systematic Debugger, Test Automator); the remaining entries below (Claude Code Guide, Explore, General Purpose, Plan, Statusline Setup) are **built-in** Claude Code agents with no project definition file.
 
 | Agent | `subagent_type` | When to use |
 |-------|----------------|-------------|

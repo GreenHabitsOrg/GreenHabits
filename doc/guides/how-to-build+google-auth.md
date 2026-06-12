@@ -172,3 +172,87 @@ Add `--clear-cache` to force EAS to re-run prebuild and regenerate native assets
 ```bash
 eas build --platform android --profile preview --local --clear-cache
 ```
+
+---
+
+## Google Sign-In & signing keys (SHA-1)
+
+Google Sign-In does a security check **at runtime**: when the app asks Google to sign a
+user in, Google reads the cryptographic key the APK was signed with and checks whether
+that key's **SHA-1 fingerprint** is registered for the project's Android OAuth client. If
+it is not, sign-in fails with **`DEVELOPER_ERROR` (status code 10)** before any login UI
+appears.
+
+For this to work, three things must agree:
+
+| Where | Value | Must match |
+|-------|-------|------------|
+| The APK | Signing key SHA-1 | → registered in `google-services.json` |
+| `google-services.json` | Android OAuth client (`client_type: 1`) `certificate_hash` | the APK's SHA-1 |
+| `.env` `GOOGLE_WEB_CLIENT_ID` | the **web** client (`client_type: 3`) | the web client in `google-services.json` |
+
+> **You normally never touch this.** EAS reuses **one managed keystore** for every build
+> (preview/dev/production), so its SHA-1 is registered **once** and all future builds are
+> covered. `google-services.json` is read at **build time**, so any change to it requires a
+> rebuild to take effect.
+
+### Symptom: login works in dev but fails on a real build with `DEVELOPER_ERROR`
+
+This means the APK is signed with a key whose SHA-1 is **not** in `google-services.json`.
+Causes: a regenerated EAS keystore, a local/debug build signed with a different key, or a
+stale fingerprint left over from an old keystore.
+
+### Fix — re-sync the signing key
+
+**1. Read the SHA-1 the APK is actually signed with.** `apksigner` ships with the Android
+build-tools (`$ANDROID_HOME/build-tools/<ver>/apksigner`):
+```bash
+apksigner verify --print-certs your-build.apk | grep -i 'SHA-1'
+# → Signer #1 certificate SHA-1 digest: abeaf658ff57c8e81508c4bb5658fdfd4f580a11
+```
+> EAS-signed APKs use only the v2/v3 signature scheme, so `keytool -printcert -jarfile`
+> returns nothing — use `apksigner`. To read the EAS keystore directly instead:
+> `eas credentials` → Android → it prints the same SHA-1.
+
+**2. Compare it to what `google-services.json` has registered:**
+```bash
+grep -oE '"certificate_hash": "[0-9a-f]+"' google-services.json
+```
+google-services stores SHA-1 **lowercase, no colons**. If the APK's fingerprint is missing
+from that list, that is the bug.
+
+**3. Register the APK's SHA-1 in Firebase.** Firebase Console → ⚙️ Project Settings → the
+Android app (`com.dragosbraicu9.GreenHabits`) → **Add fingerprint** → paste the SHA-1 in
+colon form (adding a fingerprint never removes existing ones):
+```bash
+# convert the bare hash to the colon format Firebase expects
+echo "abeaf658ff57c8e81508c4bb5658fdfd4f580a11" | sed 's/../&:/g; s/:$//'
+# → ab:ea:f6:58:ff:57:c8:e8:15:08:c4:bb:56:58:fd:fd:4f:58:0a:11
+```
+
+**4. Download the updated `google-services.json`** and replace the one in the repo root.
+Verify it now contains the key and that the web client still matches `.env`:
+```bash
+grep -q 'abeaf658ff57c8e81508c4bb5658fdfd4f580a11' google-services.json && echo "key registered"
+# web client (type 3) id must equal GOOGLE_WEB_CLIENT_ID in .env
+```
+
+**5. Rebuild** so the new `google-services.json` is baked into the binary, then install and
+test:
+```bash
+eas build --platform android --profile preview
+```
+
+### When a new SHA-1 actually has to be registered
+
+| Situation | New SHA-1 needed? |
+|-----------|-------------------|
+| Normal EAS builds (preview/dev/prod) | No — same managed keystore every time |
+| `eas credentials` used to **regenerate/clear** the Android keystore | Yes |
+| A **local** build signed with a different (e.g. debug) keystore | Yes — that machine's key |
+| Publishing via **Play Store** (Google Play App Signing re-signs uploads) | Yes — register Google's *App signing key* SHA-1 too; the upload key is unchanged |
+
+> Test Google Sign-In on a **dev or preview build only** — never in **Expo Go**. Expo Go is
+> a fixed prebuilt shell that does not contain the `@react-native-google-signin` native
+> module, so it always throws `RNGoogleSignin could not be found`, which is unrelated to the
+> signing key.

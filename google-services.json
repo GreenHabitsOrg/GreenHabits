@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "189097871019-6eg2lo75tr2684fivdfghqlcpqjnpnc8.apps.googleusercontent.com",
+          "client_id": "189097871019-118u5s7efa0072si5tdikot0n06qvlch.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.dragosbraicu9.GreenHabits",
-            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+            "certificate_hash": "abeaf658ff57c8e81508c4bb5658fdfd4f580a11"
           }
         },
         {

@@ -14,7 +14,6 @@
     },
     "ios": {
       "supportsTablet": true,
-      "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "GreenHabits uses your location during walking tasks to validate sustainable movement.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "GreenHabits uses your location in the background during active walking tasks so tracking continues when the app is minimized or the phone is locked.",

@@ -35,7 +35,7 @@ GreenHabits is a B2C React Native app that lets users log sustainable habits, va
 | Styling | NativeWind 2.x (Tailwind for RN) |
 | Language | JavaScript / TypeScript |
 | Navigation | React Navigation 7.x + PagerView |
-| Backend | Firebase Auth + Firestore |
+| Backend | Firebase Auth + Firestore + Cloud Functions (Python) |
 | Local Persistence | AsyncStorage |
 | Testing | Jest 29 |
 | CI Hooks | Prettier, ESLint, tsc, npm audit |
@@ -51,13 +51,16 @@ GreenHabits/
 │   ├── api/                      # Domain services (no UI)
 │   │   ├── Auth/
 │   │   ├── Tasks/                # Motion validation pipeline
+│   │   ├── VisualValidation/     # Photo-based task validation
+│   │   ├── Recycling/
+│   │   ├── Notifications/        # Push registration + reminders
 │   │   ├── Stats/
 │   │   ├── User/
 │   │   ├── Friends/
 │   │   ├── Redeem/
 │   │   └── Quotes/
-│   ├── context/                  # AuthContext (onAuthStateChanged → useAuthContext)
-│   ├── firebase_config/          # firebase.js — exports auth + db
+│   ├── context/                  # AuthContext + StatsContext
+│   ├── firebase_config/          # firebase.js (auth + db) + functions/ (Python Cloud Functions)
 │   └── frontend/
 │       ├── navigation/           # SwipeableNavigator (PagerView, 5 pages)
 │       ├── page/                 # Full-screen page components
@@ -92,6 +95,9 @@ FIREBASE_STORAGE_BUCKET=
 FIREBASE_MESSAGING_SENDER_ID=
 FIREBASE_APP_ID=
 MOTION_VALIDATION_FUNCTION_URL=
+VISUAL_INGEST_FUNCTION_URL=
+VISUAL_VALIDATION_FUNCTION_URL=   # optional
+GOOGLE_WEB_CLIENT_ID=
 ```
 
 Values are imported via `react-native-dotenv` using `import { VAR } from '@env'`. Never commit `.env`.
@@ -107,6 +113,8 @@ npx expo start --android
 npx expo start --ios
 npx expo start --web
 ```
+
+> **Building a release APK / Google Sign-In setup:** for local EAS builds and signing-key (SHA-1) configuration, see [`doc/how-to-build+google-auth.md`](doc/how-to-build+google-auth.md).
 
 ---
 
@@ -139,7 +147,7 @@ Active endpoint: `ingest_task` — `validate_walking_task_http` is deprecated.
 
 ## AI-Assisted Development
 
-This repo is configured for Claude Code with a full agentic development stack: automated hooks, 42 domain skills, and 13 specialist sub-agents. Read this section before starting any non-trivial work.
+This repo is configured for Claude Code with a full agentic development stack: automated hooks, 42 domain skills, and a mix of project-defined and built-in specialist sub-agents. Read this section before starting any non-trivial work.
 
 ---
 
@@ -271,7 +279,7 @@ npx claude skill remove <skill-name>
 
 ### Agents — Specialist Sub-Agents
 
-Claude Code can spawn specialist sub-agents for complex tasks. Each starts fresh with no memory of prior sessions — the prompt you give it must be self-contained.
+Claude Code can spawn specialist sub-agents for complex tasks. Each starts fresh with no memory of prior sessions — the prompt you give it must be self-contained. Eight are **project-defined** in `.claude/agents/` (Backend Architect, Code Architect, Code Explorer, Code Reviewer Pro, React Pro Engineer, Security Auditor, Systematic Debugger, Test Automator); the rest are **built-in** Claude Code agents.
 
 #### Available agents
 
