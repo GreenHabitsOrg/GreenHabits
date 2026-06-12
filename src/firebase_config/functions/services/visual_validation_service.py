@@ -66,9 +66,11 @@ _SYSTEM_PROMPT = (
     "  - `approved` when the photo clearly shows the task being completed,\n"
     "  - `rejected` when the photo clearly does not show the task,\n"
     "  - `uncertain` when the photo is ambiguous, low-quality, or unrelated.\n"
-    "Write the `reasoning` field in English. Reference what you actually "
-    "see in the image. Be concise (1-3 sentences). Do not include any "
-    "numeric confidence, probability, or percentage in the reasoning."
+    "Write the `reasoning` field in English as 1-3 complete sentences. "
+    "Describe what you actually see in the image and explain specifically "
+    "why it does or does not satisfy the task. Never reply with only a "
+    "label or a single short phrase. Do not include any numeric "
+    "confidence, probability, or percentage in the reasoning."
 )
 
 
@@ -98,8 +100,9 @@ _VERDICT_TOOL = {
             "reasoning": {
                 "type": "string",
                 "description": (
-                    "Short English-language explanation referencing what "
-                    "is visible in the image."
+                    "1-3 complete English sentences describing what is "
+                    "visible in the image and why the decision was reached. "
+                    "Must not be a single word or short phrase."
                 ),
             },
         },
