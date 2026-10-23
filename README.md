@@ -403,3 +403,5 @@ Ask Claude Code: "Review the changes on this branch"
 ---
 
 *Licensed under the terms in `LICENCE.MD`.*
+
+Kiss
