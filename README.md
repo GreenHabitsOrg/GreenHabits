@@ -1,3 +1,5 @@
+# Development of the product has been stopped.
+
 # GreenHabits Mobile
 
 > Track eco-friendly tasks, earn points, compete with friends, and redeem rewards — built with Expo + Firebase.
@@ -402,6 +404,4 @@ Ask Claude Code: "Review the changes on this branch"
 
 ---
 
-*Licensed under the terms in `LICENCE.MD`.*
-
-Kiss
+All software provided by this organization is distributed under the **GNU General Public License v3.0 (GPLv3)**, unless stated otherwise. Please check each repository's LICENSE file for full terms and details.
